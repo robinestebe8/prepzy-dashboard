@@ -8,97 +8,129 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F97316'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='17' text-anchor='middle' fill='white'%3EP%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script>
-    // Applique le thème avant l'affichage pour éviter un flash.
+    // Thème appliqué avant l'affichage (par défaut : celui du système).
     (function () {
       try {
         var t = localStorage.getItem("prepzy-dashboard:theme");
         if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.dataset.theme = t;
+        if (t === "dark") document.documentElement.classList.add("dark");
       } catch (e) {}
     })();
   </script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <span class="brand-mark">P</span>
-        <div>
-          <div class="brand-name">Prepzy</div>
-          <div class="brand-sub">Lancement</div>
+  <div class="frame-wrap">
+    <div class="frame" id="frame">
+      <div class="full-divider" aria-hidden="true"></div>
+
+      <aside class="sidebar" id="sidebar" aria-label="Barre latérale">
+        <div class="sidebar-header">
+          <a class="logo-link" href="#/" aria-label="Prepzy, vue d'ensemble">
+            <span class="logo-mark">P</span><span class="logo-word">Prepzy</span>
+          </a>
+          <button class="btn btn-ghost btn-icon sidebar-close" id="sidebar-close" type="button" aria-label="Fermer le menu"><svg class="i"><use href="#i-x"/></svg></button>
         </div>
+        <div class="sidebar-content" id="sidebar-nav"></div>
+        <div class="sidebar-footer">
+          <ul class="menu menu-border">
+            <li><a class="menu-btn menu-btn-sm" href="#/donnees" data-route="data"><svg class="i"><use href="#i-database"/></svg><span>Sauvegarde</span></a></li>
+            <li><button class="menu-btn menu-btn-sm" type="button" data-act="export"><svg class="i"><use href="#i-download"/></svg><span>Exporter en JSON</span></button></li>
+            <li><a class="menu-btn menu-btn-sm" href="https://github.com/robinestebe8/prepzy-dashboard#readme" target="_blank" rel="noopener noreferrer"><svg class="i"><use href="#i-book"/></svg><span>Documentation</span></a></li>
+          </ul>
+          <ul class="menu menu-border">
+            <li class="user-wrap">
+              <button class="menu-btn user-btn" id="user-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+                <span class="avatar">R</span>
+                <span class="user-name">Robin</span>
+                <svg class="i chevrons"><use href="#i-chevrons"/></svg>
+              </button>
+              <div class="dropdown" id="user-menu" role="menu" hidden>
+                <div class="dropdown-label">Prepzy · lancement</div>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item" role="menuitem" type="button" data-act="theme"><svg class="i"><use href="#i-sun"/></svg><span id="theme-label">Thème sombre</span><kbd>D</kbd></button>
+                <button class="dropdown-item" role="menuitem" type="button" data-act="search"><svg class="i"><use href="#i-search"/></svg>Rechercher une tâche<kbd>/</kbd></button>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item" role="menuitem" type="button" data-act="export"><svg class="i"><use href="#i-download"/></svg>Exporter en JSON</button>
+                <button class="dropdown-item" role="menuitem" type="button" data-act="import"><svg class="i"><use href="#i-upload"/></svg>Importer un JSON</button>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item destructive" role="menuitem" type="button" data-act="reset"><svg class="i"><use href="#i-rotate"/></svg>Rétablir la liste de départ</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <div class="inset">
+        <header class="header">
+          <div class="header-left">
+            <button class="btn btn-ghost btn-icon trigger" id="sidebar-open" type="button" aria-label="Ouvrir le menu"><svg class="i"><use href="#i-panel"/></svg></button>
+            <span class="v-sep trigger"></span>
+            <nav aria-label="Fil d'Ariane"><span class="crumb" id="crumb"></span></nav>
+          </div>
+          <div class="header-right">
+            <span class="save-state" id="save-state"></span>
+            <button class="btn btn-ghost btn-icon" type="button" data-act="search" aria-label="Rechercher une tâche" title="Rechercher (/)"><svg class="i"><use href="#i-search"/></svg></button>
+            <a class="btn btn-ghost btn-icon bell" href="#/actions" aria-label="Prochaines actions" title="Prochaines actions"><svg class="i"><use href="#i-bell"/></svg><span class="bell-dot" id="bell-dot" hidden></span></a>
+            <button class="btn btn-ghost btn-icon" type="button" data-act="theme" aria-label="Changer de thème" title="Changer de thème (D)"><svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg></button>
+          </div>
+        </header>
+        <main class="content" id="view" tabindex="-1"></main>
       </div>
-
-      <nav class="nav" aria-label="Navigation principale">
-        <div class="nav-label">Pilotage</div>
-        <a href="#/" data-route="overview" class="nav-item"><svg class="i"><use href="#i-layout"/></svg>Vue d'ensemble</a>
-        <a href="#/actions" data-route="actions" class="nav-item"><svg class="i"><use href="#i-target"/></svg>Prochaines actions<span class="nav-count" id="nav-actions-count"></span></a>
-        <a href="#/revenus" data-route="revenue" class="nav-item"><svg class="i"><use href="#i-chart"/></svg>Revenus</a>
-
-        <div class="nav-label">Rubriques</div>
-        <div id="nav-sections"></div>
-
-        <div class="nav-label">Outils</div>
-        <a href="#/donnees" data-route="data" class="nav-item"><svg class="i"><use href="#i-database"/></svg>Sauvegarde</a>
-      </nav>
-
-      <div class="sidebar-foot">
-        <div class="mini-progress">
-          <div class="mini-progress-top"><span>Avancement total</span><strong id="side-total">0 %</strong></div>
-          <div class="bar"><span id="side-total-bar"></span></div>
-        </div>
-        <button class="btn btn-ghost btn-icon" id="theme-toggle" type="button" title="Changer de thème" aria-label="Changer de thème">
-          <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
-        </button>
-      </div>
-    </aside>
-
-    <div class="main">
-      <header class="topbar">
-        <button class="btn btn-ghost btn-icon menu-btn" id="menu-btn" type="button" aria-label="Ouvrir le menu"><svg class="i"><use href="#i-menu"/></svg></button>
-        <div class="crumbs" id="crumbs"></div>
-        <div class="topbar-right">
-          <span class="save-state" id="save-state"></span>
-          <button class="btn btn-outline btn-sm" id="quick-export" type="button"><svg class="i"><use href="#i-download"/></svg><span>Exporter</span></button>
-        </div>
-      </header>
-      <main class="content" id="view" tabindex="-1"></main>
     </div>
   </div>
-  <div class="scrim" id="scrim"></div>
+
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="dialog-backdrop" id="search-backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Rechercher une tâche">
+      <div class="search-row"><svg class="i"><use href="#i-search"/></svg><input id="search-input" placeholder="Rechercher une tâche…" autocomplete="off"><kbd>Échap</kbd></div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>
 
-  <!-- Icônes (tracé type Lucide) -->
+  <!-- Icônes Lucide -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
-      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
-      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
-      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
-      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
-      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
-      <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
-      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></symbol>
-      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></symbol>
-      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
-      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-      <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
-      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-      <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/></symbol>
-      <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
-      <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+      <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+      <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+      <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+      <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-chevrons" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+      <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></symbol>
+      <symbol id="i-trend-down" viewBox="0 0 24 24"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></symbol>
+      <symbol id="i-chev-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+      <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
     </defs>
   </svg>
 

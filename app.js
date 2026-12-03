@@ -4,13 +4,15 @@
   const STORE_KEY = "prepzy-dashboard:v1";
   const THEME_KEY = "prepzy-dashboard:theme";
   const TOKEN_KEY = "prepzy-dashboard:stats-token";
+  const DAY = 864e5;
   const STATUS = {
-    todo: { label: "À faire" },
-    doing: { label: "En cours" },
-    waiting: { label: "En attente" },
-    done: { label: "Fait" }
+    todo: { label: "À faire", badge: "badge-outline" },
+    doing: { label: "En cours", badge: "badge-secondary" },
+    waiting: { label: "En attente", badge: "badge-waiting" },
+    done: { label: "Fait", badge: "badge-done" }
   };
   const CYCLE = ["todo", "doing", "waiting"];
+  const SECTION_ICONS = { admin: "briefcase", tech: "code", legal: "scale", marketing: "megaphone", launch: "rocket" };
   const config = window.PREPZY_CONFIG || {};
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -19,15 +21,18 @@
   // ---------- Utilitaires ----------
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const icon = (name, cls = "") => `<svg class="i ${cls}"><use href="#i-${name}"/></svg>`;
+  const icon = (name, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : null);
+  const secIcon = (id) => SECTION_ICONS[id] || "folder";
+  const fmtDay = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  const fmtDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 
   function relTime(iso) {
     if (!iso) return null;
-    const diff = Date.now() - new Date(iso).getTime();
-    const min = Math.round(diff / 60000);
+    const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
     if (min < 1) return "à l'instant";
     if (min < 60) return `il y a ${min} min`;
     const h = Math.round(min / 60);
@@ -35,23 +40,17 @@
     const d = Math.round(h / 24);
     if (d === 1) return "hier";
     if (d < 30) return `il y a ${d} jours`;
-    return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    return fmtDate(iso);
   }
-  const fmtDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
   // ---------- État ----------
   function fromSeed() {
     const seed = window.PREPZY_SEED || { sections: [] };
     const now = new Date().toISOString();
     return {
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      lastExportAt: null,
+      version: 1, createdAt: now, updatedAt: now, lastExportAt: null,
       sections: seed.sections.map((s) => ({
-        id: s.id,
-        title: s.title,
-        description: s.description || "",
+        id: s.id, title: s.title, description: s.description || "",
         tasks: s.tasks.map((t) => normalizeTask(t, now))
       }))
     };
@@ -80,11 +79,8 @@
   function load() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
-        if (isValidState(s)) return s;
-      }
-    } catch (e) { /* état illisible : on repart de la liste de départ */ }
+      if (raw) { const s = JSON.parse(raw); if (isValidState(s)) return s; }
+    } catch (e) { /* illisible : liste de départ */ }
     return fromSeed();
   }
 
@@ -93,12 +89,8 @@
 
   function save() {
     state.updatedAt = new Date().toISOString();
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
-      storageOk = true;
-    } catch (e) {
-      storageOk = false;
-    }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); storageOk = true; }
+    catch (e) { storageOk = false; }
     render();
   }
 
@@ -109,7 +101,6 @@
     }
     return null;
   }
-
   function stats(tasks) {
     const total = tasks.length;
     const done = tasks.filter((t) => t.status === "done").length;
@@ -117,7 +108,6 @@
   }
   const allTasks = () => state.sections.flatMap((s) => s.tasks.map((t) => ({ ...t, sectionId: s.id, sectionTitle: s.title })));
 
-  // Prochaines actions : tâches marquées « maintenant », puis complétées par les premières tâches ouvertes.
   function nextActions() {
     const open = allTasks().filter((t) => t.status !== "done");
     const rank = { doing: 0, todo: 1, waiting: 2 };
@@ -130,6 +120,29 @@
     }
     return { now, waiting, later };
   }
+
+  // Historique reconstruit à partir des dates de création et de fin des tâches.
+  function history(days) {
+    const createdBase = new Date(state.createdAt).getTime() + 60000;
+    const tasks = allTasks();
+    const today = startOfDay(new Date());
+    const rows = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const day = new Date(today.getTime() - i * DAY);
+      const end = day.getTime() + DAY - 1;
+      let done = 0, total = 0;
+      for (const t of tasks) {
+        const created = new Date(t.createdAt).getTime();
+        if (created > end && created > createdBase) continue;
+        total++;
+        if (t.status === "done" && (!t.doneAt || new Date(t.doneAt).getTime() <= end)) done++;
+      }
+      rows.push({ date: day, done, open: total - done, total });
+    }
+    return rows;
+  }
+  const doneBetween = (from, to) => allTasks().filter((t) => t.doneAt && new Date(t.doneAt).getTime() > from && new Date(t.doneAt).getTime() <= to).length;
+  const growth = (a, b) => (a ? ((b - a) / a) * 100 : b ? 100 : 0);
 
   // ---------- Actions ----------
   function toggleDone(id) {
@@ -153,7 +166,7 @@
     const { sec, task, index } = f;
     sec.tasks.splice(index, 1);
     save();
-    toast(`Tâche supprimée`, "Annuler", () => {
+    toast("Tâche supprimée", "Annuler", () => {
       const s = state.sections.find((x) => x.id === sec.id);
       if (s) { s.tasks.splice(Math.min(index, s.tasks.length), 0, task); save(); }
     });
@@ -178,9 +191,8 @@
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     const d = new Date();
-    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     a.href = URL.createObjectURL(blob);
-    a.download = `prepzy-dashboard-${stamp}.json`;
+    a.download = `prepzy-dashboard-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     save();
@@ -198,10 +210,7 @@
       const now = new Date().toISOString();
       const previous = state;
       state = {
-        version: 1,
-        createdAt: data.createdAt || now,
-        updatedAt: now,
-        lastExportAt: data.lastExportAt || null,
+        version: 1, createdAt: data.createdAt || now, updatedAt: now, lastExportAt: data.lastExportAt || null,
         sections: data.sections.map((s) => ({
           id: String(s.id), title: String(s.title), description: String(s.description || ""),
           tasks: s.tasks.map((t) => normalizeTask(t, now))
@@ -221,6 +230,22 @@
     toast("Liste de départ rétablie", "Annuler", () => { state = previous; save(); });
   }
 
+  function toggleTheme() {
+    const dark = !document.documentElement.classList.contains("dark");
+    // Comme next-themes (disableTransitionOnChange) : pas de transition pendant le changement.
+    const css = document.createElement("style");
+    css.textContent = "*,*::before,*::after{transition:none!important}";
+    document.head.appendChild(css);
+    document.documentElement.classList.toggle("dark", dark);
+    void getComputedStyle(document.body).opacity;
+    setTimeout(() => css.remove(), 1);
+    try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch (e) {}
+    updateThemeLabel();
+  }
+  function updateThemeLabel() {
+    $("#theme-label").textContent = document.documentElement.classList.contains("dark") ? "Thème clair" : "Thème sombre";
+  }
+
   // ---------- Toasts ----------
   function toast(message, actionLabel, action) {
     const el = document.createElement("div");
@@ -229,165 +254,269 @@
     $("#toasts").appendChild(el);
     const close = () => el.remove();
     if (actionLabel) el.querySelector("button").addEventListener("click", () => { action(); close(); });
-    setTimeout(close, actionLabel ? 6000 : 2800);
+    setTimeout(close, actionLabel ? 6000 : 3000);
   }
 
   // ---------- Fragments ----------
-  function ringSvg(value, size = 112, stroke = 9) {
-    const r = (size - stroke) / 2;
-    const c = 2 * Math.PI * r;
-    return `<svg viewBox="0 0 ${size} ${size}"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}"/>` +
-      `<circle class="val" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - value / 100)}"/></svg>`;
+  function delta(value, { badge = false, suffix = "%", trend = false } = {}) {
+    const dir = value > 0 ? "up" : value < 0 ? "down" : "";
+    const ic = !value ? "minus" : trend ? (value > 0 ? "trend-up" : "trend-down") : value > 0 ? "chev-up" : "chev-down";
+    const txt = `${Math.abs(value).toLocaleString("fr-FR", { minimumFractionDigits: suffix === "%" ? 1 : 0, maximumFractionDigits: suffix === "%" ? 1 : 0 })}${suffix === "%" ? " %" : suffix}`;
+    return `<span class="${badge ? "delta-badge" : "delta"} ${dir}">${icon(ic)}<span>${txt}</span></span>`;
   }
-  function miniRing(value) {
-    const r = 6.5, c = 2 * Math.PI * r;
-    return `<svg class="nav-ring ${value === 100 ? "full" : ""}" viewBox="0 0 16 16"><circle class="track" cx="8" cy="8" r="${r}"/>` +
-      `<circle class="val" cx="8" cy="8" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - value / 100)}"/></svg>`;
-  }
-  const bar = (value, cls = "") => `<div class="bar ${cls}"><span style="width:${value}%"></span></div>`;
   const statusBadge = (t, clickable = true) => {
     const s = STATUS[t.status];
-    if (!clickable || t.status === "done") return `<span class="badge ${t.status}"><span class="dot"></span>${s.label}</span>`;
-    return `<button type="button" class="badge ${t.status}" data-act="cycle" data-id="${t.id}" title="Changer le statut (à faire → en cours → en attente)"><span class="dot"></span>${s.label}</button>`;
+    if (!clickable || t.status === "done") return `<span class="badge ${s.badge}">${s.label}</span>`;
+    return `<button type="button" class="badge ${s.badge}" data-act="cycle" data-id="${t.id}" title="Changer le statut : à faire, en cours, en attente">${s.label}</button>`;
   };
+  const progress = (v) => `<div class="progress"><span style="width:${v}%"></span></div>`;
 
-  function taskItem(t, opts = {}) {
+  function statCell(label, valueHtml, deltaHtml, pending = false) {
+    return `<div class="cell stat">
+      <div class="cell-head"><span class="stat-label">${label}</span>${deltaHtml || ""}</div>
+      <p class="stat-value ${pending ? "pending" : ""}">${valueHtml}</p>
+    </div>`;
+  }
+
+  function taskRow(t, opts = {}) {
     const link = safeUrl(t.link);
-    const meta = [];
-    if (opts.showSection) meta.push(`<a class="sec" href="#/rubrique/${esc(t.sectionId)}">${esc(t.sectionTitle)}</a>`);
-    if (t.status !== "done" && t.status !== "todo") meta.push(statusBadge(t));
-    else if (t.status === "todo" && !opts.compact) meta.push(statusBadge(t));
-    if (t.note) meta.push(`<span>${esc(t.note)}</span>`);
-    if (link) meta.push(`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(new URL(link).hostname.replace(/^www\./, ""))}</a>`);
-    if (t.status === "done" && t.doneAt) meta.push(`<span>Fait ${esc(relTime(t.doneAt))}</span>`);
-    return `<li class="task ${t.status === "done" ? "is-done" : ""}" data-id="${t.id}">
-      <button type="button" class="task-check" data-act="done" data-id="${t.id}" role="checkbox" aria-checked="${t.status === "done"}" aria-label="Marquer « ${esc(t.title)} » comme ${t.status === "done" ? "à faire" : "faite"}">${icon("check")}</button>
-      <div class="task-body">
+    const sub = [];
+    if (t.note) sub.push(`<span>${esc(t.note)}</span>`);
+    if (link) sub.push(`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon("external")}${esc(new URL(link).hostname.replace(/^www\./, ""))}</a>`);
+    if (t.status === "done" && t.doneAt) sub.push(`<span>Fait ${esc(relTime(t.doneAt))}</span>`);
+    return `<tr class="row ${t.status === "done" ? "is-done" : ""}" data-id="${t.id}">
+      <td class="pl-6 w-check"><button type="button" class="check" data-act="done" data-id="${t.id}" role="checkbox" aria-checked="${t.status === "done"}" aria-label="${t.status === "done" ? "Décocher" : "Cocher"} « ${esc(t.title)} »">${icon("check")}</button></td>
+      <td>
         <div class="task-title" data-act="edit" data-id="${t.id}" title="Cliquer pour renommer">${esc(t.title)}</div>
-        ${meta.length ? `<div class="task-meta">${meta.join("")}</div>` : ""}
-      </div>
-      <div class="task-actions">
-        ${t.status !== "done" ? `<button type="button" class="icon-btn ${t.focus ? "is-on" : "hover-only"}" data-act="focus" data-id="${t.id}" title="${t.focus ? "Retirer des prochaines actions" : "Ajouter aux prochaines actions"}" aria-pressed="${t.focus}">${icon("flag")}</button>` : ""}
-        ${opts.noDelete ? "" : `<button type="button" class="icon-btn danger hover-only" data-act="delete" data-id="${t.id}" title="Supprimer">${icon("trash")}</button>`}
-      </div>
-    </li>`;
+        ${sub.length ? `<div class="task-sub">${sub.join("")}</div>` : ""}
+      </td>
+      ${opts.showSection ? `<td class="nowrap muted hide-sm"><a href="#/rubrique/${esc(t.sectionId)}">${esc(t.sectionTitle)}</a></td>` : ""}
+      <td class="text-right nowrap">${statusBadge(t)}</td>
+      <td class="pr-6 text-right nowrap w-check">
+        <span class="row-actions">
+          ${t.status !== "done" ? `<button type="button" class="icon-btn ${t.focus ? "on" : "reveal"}" data-act="focus" data-id="${t.id}" title="${t.focus ? "Retirer des prochaines actions" : "Ajouter aux prochaines actions"}" aria-pressed="${t.focus}">${icon("flag")}</button>` : ""}
+          ${opts.noDelete ? "" : `<button type="button" class="icon-btn danger reveal" data-act="delete" data-id="${t.id}" title="Supprimer">${icon("trash")}</button>`}
+        </span>
+      </td>
+    </tr>`;
   }
 
-  function revenueCards() {
-    const items = [
-      { key: "activeSubscribers", label: "Abonnés actifs", icon: "users", fmt: (v) => v },
-      { key: "activeTrials", label: "Essais en cours", icon: "clock", fmt: (v) => v },
-      { key: "mrr", label: "Revenu mensuel récurrent", icon: "euro", fmt: money },
-      { key: "revenue28d", label: "Revenus sur 28 jours", icon: "wallet", fmt: money }
-    ];
-    return `<div class="grid stats">${items.map((it) => {
-      const v = revenue.data ? revenue.data[it.key] : null;
-      const has = v !== null && v !== undefined;
-      return `<div class="card stat ${has ? "" : "is-pending"}">
-        <div class="stat-top"><span>${it.label}</span>${icon(it.icon)}</div>
-        <div class="stat-value">${has ? esc(it.fmt(v)) : "—"}</div>
-        <div class="stat-foot">${has ? `Mis à jour ${esc(relTime(revenue.data.updatedAt) || "")}` : revenue.error ? `<span class="badge waiting">${esc(revenue.error)}</span>` : `<span class="badge">${icon("plug")}À connecter</span>`}</div>
-      </div>`;
-    }).join("")}</div>`;
+  function taskTable(tasks, opts = {}) {
+    if (!tasks.length) return `<div class="empty"><strong>${opts.emptyTitle || "Aucune tâche."}</strong>${opts.emptyText || ""}</div>`;
+    return `<div class="table-wrap"><table>
+      <caption class="sr-only">${esc(opts.caption || "Tâches")}</caption>
+      <thead><tr>
+        <th class="pl-6 w-check"><span class="sr-only">Fait</span></th>
+        <th>Tâche</th>
+        ${opts.showSection ? `<th class="hide-sm">Rubrique</th>` : ""}
+        <th class="text-right">Statut</th>
+        <th class="pr-6 text-right"><span class="sr-only">Actions</span></th>
+      </tr></thead>
+      <tbody>${tasks.map((t) => taskRow(t, opts)).join("")}</tbody>
+    </table></div>`;
   }
-  function money(v) {
-    const cur = (revenue.data && revenue.data.currency) || "EUR";
-    return new Intl.NumberFormat("fr-FR", { style: "currency", currency: cur }).format(Number(v) || 0);
+
+  // ---------- Graphique en aires empilées (sales-chart) ----------
+  const charts = {};
+  function chartCell({ key, title, desc, badgeHtml, period, series }) {
+    return `<div class="cell span-3">
+      <div class="cell-head-row">
+        <div style="min-width:0;display:grid;gap:8px">
+          <div class="cell-title-row"><h2 class="cell-title">${title}</h2>${badgeHtml || ""}</div>
+          <p class="cell-desc">${desc}</p>
+        </div>
+        <select class="select" data-period="${key}" aria-label="Période du graphique">
+          <option value="7" ${period === 7 ? "selected" : ""}>7 derniers jours</option>
+          <option value="30" ${period === 30 ? "selected" : ""}>30 derniers jours</option>
+        </select>
+      </div>
+      <div class="chart-wrap" data-chart="${key}">
+        <svg class="chart" role="img" aria-label="${esc(title)}"></svg>
+        <div class="chart-tooltip" hidden></div>
+      </div>
+      <div class="chart-legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join("")}</div>
+    </div>`;
+  }
+
+  function drawChart(key) {
+    const c = charts[key]; if (!c) return;
+    const wrap = view.querySelector(`[data-chart="${key}"]`); if (!wrap) return;
+    const svg = wrap.querySelector("svg");
+    const tip = wrap.querySelector(".chart-tooltip");
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!W || !H) return;
+    const rows = c.rows, series = c.series;
+    const m = { l: 16, r: 16, t: 8, b: 30 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const totals = rows.map((r) => series.reduce((a, s) => a + r[s.key], 0));
+    const rawMax = Math.max(1, ...totals);
+    const step = niceStep(rawMax / 4);
+    const yMax = Math.ceil(rawMax / step) * step;
+    const x = (i) => m.l + (rows.length === 1 ? iw / 2 : (i / (rows.length - 1)) * iw);
+    const y = (v) => m.t + ih - (v / yMax) * ih;
+    const uidp = `c-${key}`;
+
+    // Empilement : la première série est en bas.
+    let base = rows.map(() => 0);
+    const layers = series.map((s) => {
+      const top = rows.map((r, i) => base[i] + r[s.key]);
+      const line = top.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join("");
+      const area = line + base.slice().reverse().map((v, j) => `L${x(rows.length - 1 - j).toFixed(2)},${y(v).toFixed(2)}`).join("") + "Z";
+      base = top;
+      return { s, line, area, top };
+    });
+
+    let grid = "";
+    for (let v = 0; v <= yMax + 1e-9; v += step) grid += `<line class="grid-line" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+
+    // Graduations : toutes sur 7 jours, espacées sur 30 (preserveStartEnd).
+    const minGap = rows.length > 8 ? 56 : iw / Math.max(1, rows.length - 1) < 48 ? 48 : 0;
+    let ticks = "", lastX = -Infinity;
+    rows.forEach((r, i) => {
+      const px = x(i);
+      const isLast = i === rows.length - 1;
+      if (i === 0 || isLast || px - lastX >= minGap) {
+        if (isLast && px - lastX < minGap && i !== 0) return;
+        ticks += `<text class="tick" x="${px}" y="${H - m.b + 20}" text-anchor="${i === 0 && minGap ? "start" : isLast && minGap ? "end" : "middle"}">${esc(fmtDay(r.date))}</text>`;
+        lastX = px;
+      }
+    });
+
+    const defs = `<defs>
+      <linearGradient id="${uidp}-mask-grad" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0%" stop-color="black"/><stop offset="28%" stop-color="white" stop-opacity=".55"/>
+        <stop offset="50%" stop-color="white"/><stop offset="72%" stop-color="white" stop-opacity=".55"/><stop offset="100%" stop-color="black"/>
+      </linearGradient>
+      <mask id="${uidp}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
+        <rect class="glow" x="-9999" y="0" width="520" height="${H}" fill="url(#${uidp}-mask-grad)"/>
+      </mask>
+      ${series.map((s, i) => `<linearGradient id="${uidp}-g${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="5%" stop-color="${s.color}" stop-opacity=".4"/><stop offset="95%" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join("")}
+    </defs>`;
+
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = `${defs}<g>${grid}</g>${ticks}
+      <line class="cursor" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" visibility="hidden"/>
+      <g class="areas">${layers.map((L, i) => `<path d="${L.area}" fill="url(#${uidp}-g${i})" fill-opacity=".4"/><path d="${L.line}" fill="none" stroke="${L.s.color}" stroke-width="1"/>`).join("")}</g>
+      <g class="dots" visibility="hidden">${layers.map((L) => `<circle r="4" fill="${L.s.color}" stroke="var(--background)" stroke-width="2"/>`).join("")}</g>
+      <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="hit"/>`;
+
+    const areas = svg.querySelector(".areas"), cursor = svg.querySelector(".cursor"), dots = svg.querySelector(".dots"), glow = svg.querySelector(".glow");
+    const hit = svg.querySelector(".hit");
+    const leave = () => {
+      areas.removeAttribute("mask"); cursor.setAttribute("visibility", "hidden"); dots.setAttribute("visibility", "hidden"); tip.hidden = true;
+    };
+    hit.addEventListener("mouseleave", leave);
+    hit.addEventListener("mousemove", (e) => {
+      const rect = svg.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round(((mx - m.l) / (iw || 1)) * (rows.length - 1))));
+      const px = x(i);
+      glow.setAttribute("x", mx - 260);
+      areas.setAttribute("mask", `url(#${uidp}-mask)`);
+      cursor.setAttribute("x1", px); cursor.setAttribute("x2", px); cursor.setAttribute("visibility", "visible");
+      dots.setAttribute("visibility", "visible");
+      [...dots.children].forEach((d, j) => { d.setAttribute("cx", px); d.setAttribute("cy", y(layers[j].top[i])); });
+      tip.innerHTML = `<div class="t-label">${esc(rows[i].date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" }))}</div>` +
+        series.slice().reverse().map((s) => `<div class="t-row"><span class="t-dot" style="background:${s.color}"></span><span class="t-name">${s.label}</span><span class="t-val">${esc(s.format ? s.format(rows[i][s.key]) : rows[i][s.key])}</span></div>`).join("");
+      tip.hidden = false;
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let tx = px + 12 + 12; if (tx + tw > W + 12) tx = px - tw;
+      tip.style.transform = `translate(${tx}px, ${Math.max(0, m.t + ih / 2 - th / 2)}px)`;
+    });
+  }
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const n = raw / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
   }
 
   // ---------- Vues ----------
+  const periods = { progress: 7, sales: 7 };
+
   function viewOverview() {
     const all = allTasks();
     const tot = stats(all);
-    const doing = all.filter((t) => t.status === "doing").length;
-    const waiting = all.filter((t) => t.status === "waiting").length;
-    const secDone = state.sections.filter((s) => s.tasks.length && s.tasks.every((t) => t.status === "done")).length;
+    const now = Date.now();
+    const rows7 = history(8);
+    const weekAgo = rows7[0];
+    const pctWeekAgo = pct(weekAgo.done, weekAgo.total);
+    const thisWeek = doneBetween(now - 7 * DAY, now);
+    const lastWeek = doneBetween(now - 14 * DAY, now - 7 * DAY);
     const na = nextActions();
-    const top = [...na.now, ...na.later].slice(0, 5);
-    const doneThisWeek = all.filter((t) => t.doneAt && Date.now() - new Date(t.doneAt).getTime() < 7 * 864e5).length;
+    const list = [...na.now, ...na.waiting, ...na.later].slice(0, 8);
 
-    let headline = "Le lancement avance.";
-    if (tot.pct === 100) headline = "Tout est coché. Prepzy est prête à partir.";
-    else if (tot.pct >= 75) headline = "Dernière ligne droite.";
-    else if (tot.pct < 25) headline = "Les fondations se posent.";
+    const rows = history(periods.progress);
+    charts.progress = {
+      rows,
+      series: [
+        { key: "done", label: "Faites", color: "var(--chart-3)" },
+        { key: "open", label: "Restantes", color: "var(--chart-2)" }
+      ]
+    };
+    const g = growth(rows[0].done, rows[rows.length - 1].done);
 
     return `
-      <div class="page-head">
-        <div><h1>Vue d'ensemble</h1><p>Où en est le lancement de Prepzy, et quoi faire ensuite.</p></div>
-        <a class="btn btn-outline btn-sm" href="#/actions">${icon("target")}Voir les prochaines actions</a>
+      <div class="page-title">
+        <h1>Content de te revoir, Robin !</h1>
+        <p>on avance sur Prepzy.</p>
       </div>
+      <div class="board"><div class="board-grid">
+        ${statCell("Avancement total", `${tot.pct} %`, delta(tot.pct - pctWeekAgo, { suffix: " pts" }))}
+        ${statCell("Tâches faites", `${tot.done}<small>/ ${tot.total}</small>`, delta(growth(weekAgo.done, tot.done)))}
+        ${statCell("Cochées cette semaine", `${thisWeek}`, delta(growth(lastWeek, thisWeek)))}
 
-      <div class="card hero-progress">
-        <div class="ring">${ringSvg(tot.pct)}<div class="ring-label"><div><strong>${tot.pct} %</strong><span>terminé</span></div></div></div>
-        <div class="hero-text">
-          <h2>${headline}</h2>
-          <p>${plural(tot.done, "tâche terminée", "tâches terminées")} sur ${tot.total}. ${na.now.length ? `${plural(na.now.length, "action marquée", "actions marquées")} à faire maintenant.` : "Aucune action marquée pour l'instant : utilise le drapeau sur une tâche."}</p>
-          <div class="hero-chips">
-            ${state.sections.map((s) => { const st = stats(s.tasks); return `<a class="badge ${st.pct === 100 ? "done" : ""}" href="#/rubrique/${esc(s.id)}">${esc(s.title)} · ${st.pct} %</a>`; }).join("")}
+        ${chartCell({
+          key: "progress", title: "Avancement", period: periods.progress, series: charts.progress.series,
+          badgeHtml: delta(g, { badge: true, trend: true }),
+          desc: `Tâches faites et restantes, ${periods.progress} derniers jours.`
+        })}
+
+        <div class="cell cell-pb0 span-3">
+          <div class="cell-head-row">
+            <div style="display:grid;gap:4px"><h2 class="cell-title">À faire maintenant</h2><p class="cell-desc">Les tâches marquées d'un drapeau, ce qui attend un tiers, puis la suite de chaque rubrique.</p></div>
+            <a class="btn btn-outline btn-sm" href="#/actions">Tout voir ${icon("arrow")}</a>
           </div>
-        </div>
-      </div>
-
-      <div class="grid stats">
-        <div class="card stat"><div class="stat-top"><span>Tâches terminées</span>${icon("check")}</div><div class="stat-value">${tot.done}<small>/ ${tot.total}</small></div><div class="stat-foot">${doneThisWeek ? `${plural(doneThisWeek, "cochée", "cochées")} ces 7 derniers jours` : "Rien de coché ces 7 derniers jours"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>En cours</span>${icon("clock")}</div><div class="stat-value">${doing}</div><div class="stat-foot">Commencées, pas encore finies</div></div>
-        <div class="card stat"><div class="stat-top"><span>En attente</span>${icon("pause")}</div><div class="stat-value">${waiting}</div><div class="stat-foot">Bloquées par un tiers</div></div>
-        <div class="card stat"><div class="stat-top"><span>Rubriques terminées</span>${icon("folder")}</div><div class="stat-value">${secDone}<small>/ ${state.sections.length}</small></div><div class="stat-foot">${tot.total - tot.done} ${tot.total - tot.done > 1 ? "tâches restantes" : "tâche restante"}</div></div>
-      </div>
-
-      <div class="grid two-col">
-        <div class="card">
-          <div class="card-head section-title" style="padding-bottom:12px;margin:0"><h3>À faire maintenant</h3><a href="#/actions">Tout voir ${icon("arrow")}</a></div>
-          ${top.length ? `<div>${top.map((t, i) => `
-            <div class="next-item ${i === 0 ? "first" : ""}">
-              <span class="next-num">${i + 1}</span>
-              <div style="min-width:0"><div style="font-weight:500">${esc(t.title)}</div><div class="task-meta"><a class="sec" href="#/rubrique/${esc(t.sectionId)}">${esc(t.sectionTitle)}</a>${t.status === "doing" ? statusBadge(t, false) : ""}${t.focus ? "" : `<span class="sec">suggestion</span>`}</div></div>
-              <button type="button" class="btn btn-outline btn-sm" data-act="done" data-id="${t.id}">${icon("check")}Fait</button>
-            </div>`).join("")}</div>` : `<div class="empty"><strong>Rien en attente.</strong>Toutes les tâches sont cochées.</div>`}
-          ${na.waiting.length ? `<div class="callout" style="margin:4px 16px 16px">${icon("pause")}<div><strong>En attente :</strong> ${na.waiting.map((t) => esc(t.title)).join(" · ")}</div></div>` : ""}
+          <div class="cell-body-flush">${taskTable(list, { showSection: true, noDelete: true, caption: "Prochaines actions", emptyTitle: "Tout est coché.", emptyText: "Prepzy est prête à partir." })}</div>
         </div>
 
-        <div class="card">
-          <div class="card-head" style="padding-bottom:10px"><h3>Avancement par rubrique</h3><p>Clique sur une rubrique pour l'ouvrir.</p></div>
-          <div class="section-rows">
-            ${state.sections.map((s) => { const st = stats(s.tasks); return `
-              <a class="section-row" href="#/rubrique/${esc(s.id)}">
-                <div><div class="name">${esc(s.title)}</div><div class="meta">${st.done} / ${st.total} tâches</div></div>
-                ${bar(st.pct, st.pct === 100 ? "accent" : "")}
-                <div class="pct">${st.pct} %</div>
-              </a>`; }).join("")}
-          </div>
+        <div class="cell cell-pb0 span-3">
+          <div class="cell-head"><h2 class="cell-title">Rubriques</h2><p class="cell-desc">Avancement de chaque grand chantier.</p></div>
+          <div class="table-wrap"><table>
+            <caption class="sr-only">Avancement par rubrique</caption>
+            <thead><tr><th class="pl-6">Rubrique</th><th class="hide-sm">Progression</th><th class="text-right">Faites</th><th class="pr-6 text-right">%</th></tr></thead>
+            <tbody>${state.sections.map((s) => { const st = stats(s.tasks); return `
+              <tr class="row" data-href="#/rubrique/${esc(s.id)}" style="cursor:pointer">
+                <td class="pl-6"><a href="#/rubrique/${esc(s.id)}" style="display:inline-flex;align-items:center;gap:8px;font-weight:500">${icon(secIcon(s.id), "muted")}${esc(s.title)}</a></td>
+                <td class="hide-sm" style="width:34%">${progress(st.pct)}</td>
+                <td class="text-right muted tabular">${st.done} / ${st.total}</td>
+                <td class="pr-6 text-right tabular">${st.pct === 100 ? `<span class="badge badge-done">${st.pct} %</span>` : `${st.pct} %`}</td>
+              </tr>`; }).join("")}</tbody>
+          </table></div>
         </div>
-      </div>
-
-      <div class="section-title" style="margin-top:28px"><h2>Revenus</h2><a href="#/revenus">Détails ${icon("arrow")}</a></div>
-      ${revenueCards()}
-    `;
+      </div></div>`;
   }
 
   function viewActions() {
     const na = nextActions();
     return `
-      <div class="page-head">
-        <div><h1>Prochaines actions</h1><p>Les tâches marquées d'un drapeau, puis la première tâche ouverte de chaque rubrique.</p></div>
-      </div>
-
-      <div class="section-title"><h2>À faire maintenant <span class="badge accent" style="margin-left:6px">${na.now.length}</span></h2></div>
-      <div class="card" style="margin-bottom:24px">
-        ${na.now.length ? `<ul class="task-list">${na.now.map((t) => taskItem(t, { showSection: true, noDelete: true })).join("")}</ul>`
-          : `<div class="empty"><strong>Aucune tâche marquée.</strong>Clique sur le drapeau d'une tâche pour la mettre ici.</div>`}
-      </div>
-
-      ${na.waiting.length ? `
-      <div class="section-title"><h2>En attente d'un tiers</h2></div>
-      <div class="card" style="margin-bottom:24px"><ul class="task-list">${na.waiting.map((t) => taskItem(t, { showSection: true, noDelete: true })).join("")}</ul></div>` : ""}
-
-      <div class="section-title"><h2>Ensuite, par rubrique</h2></div>
-      <div class="card">
-        ${na.later.length ? `<ul class="task-list">${na.later.map((t) => taskItem(t, { showSection: true, noDelete: true, compact: true })).join("")}</ul>`
-          : `<div class="empty"><strong>Rien d'autre pour l'instant.</strong></div>`}
-      </div>
-    `;
+      <div class="page-title"><h1>Prochaines actions</h1><p>ce qui compte maintenant.</p></div>
+      <div class="board"><div class="board-grid">
+        ${statCell("À faire maintenant", `${na.now.length}`, "")}
+        ${statCell("En attente d'un tiers", `${na.waiting.length}`, "")}
+        ${statCell("Ensuite", `${na.later.length}`, "")}
+        <div class="cell cell-pb0 span-3">
+          <div class="cell-head"><h2 class="cell-title">À faire maintenant</h2><p class="cell-desc">Les tâches marquées d'un drapeau. Le drapeau d'une tâche l'ajoute ou la retire d'ici.</p></div>
+          ${taskTable(na.now, { showSection: true, noDelete: true, caption: "À faire maintenant", emptyTitle: "Aucune tâche marquée.", emptyText: "Clique sur le drapeau d'une tâche pour la mettre ici." })}
+        </div>
+        ${na.waiting.length ? `<div class="cell cell-pb0 span-3">
+          <div class="cell-head"><h2 class="cell-title">En attente d'un tiers</h2><p class="cell-desc">Bloquées par quelqu'un d'autre : à relancer si ça traîne.</p></div>
+          ${taskTable(na.waiting, { showSection: true, noDelete: true, caption: "En attente" })}
+        </div>` : ""}
+        <div class="cell cell-pb0 span-3">
+          <div class="cell-head"><h2 class="cell-title">Ensuite</h2><p class="cell-desc">La première tâche ouverte de chaque rubrique.</p></div>
+          ${taskTable(na.later, { showSection: true, noDelete: true, caption: "Ensuite", emptyTitle: "Rien d'autre pour l'instant." })}
+        </div>
+      </div></div>`;
   }
 
   let sectionFilter = "all";
@@ -395,33 +524,34 @@
     const sec = state.sections.find((s) => s.id === id);
     if (!sec) return `<div class="empty"><strong>Rubrique introuvable.</strong><a href="#/">Revenir à la vue d'ensemble</a></div>`;
     const st = stats(sec.tasks);
+    const open = sec.tasks.filter((t) => t.status !== "done");
+    const active = sec.tasks.filter((t) => t.status === "doing" || t.status === "waiting").length;
     const list = sec.tasks.filter((t) => sectionFilter === "all" || (sectionFilter === "open" ? t.status !== "done" : t.status === "done"));
-    const open = sec.tasks.filter((t) => t.status !== "done").length;
     return `
-      <div class="page-head">
-        <div><h1>${esc(sec.title)}</h1><p>${esc(sec.description)}</p></div>
-        <div class="filters" role="tablist" aria-label="Filtrer les tâches">
-          <button type="button" data-filter="all" class="${sectionFilter === "all" ? "active" : ""}">Toutes · ${sec.tasks.length}</button>
-          <button type="button" data-filter="open" class="${sectionFilter === "open" ? "active" : ""}">À faire · ${open}</button>
-          <button type="button" data-filter="done" class="${sectionFilter === "done" ? "active" : ""}">Faites · ${st.done}</button>
+      <div class="page-title"><h1>${esc(sec.title)}</h1><p>${esc(sec.description)}</p></div>
+      <div class="board"><div class="board-grid">
+        ${statCell("Avancement", `${st.pct} %`, "")}
+        ${statCell("Tâches faites", `${st.done}<small>/ ${st.total}</small>`, "")}
+        ${statCell("En cours ou en attente", `${active}<small>/ ${open.length} ouvertes</small>`, "")}
+        <div class="cell cell-pb0 span-3">
+          <div class="cell-head-row">
+            <div style="display:grid;gap:4px"><h2 class="cell-title">Tâches</h2><p class="cell-desc">Clique sur un titre pour le renommer, sur un statut pour le changer.</p></div>
+            <select class="select" data-filter aria-label="Filtrer les tâches">
+              <option value="all" ${sectionFilter === "all" ? "selected" : ""}>Toutes (${sec.tasks.length})</option>
+              <option value="open" ${sectionFilter === "open" ? "selected" : ""}>À faire (${open.length})</option>
+              <option value="done" ${sectionFilter === "done" ? "selected" : ""}>Faites (${st.done})</option>
+            </select>
+          </div>
+          ${taskTable(list.map((t) => ({ ...t, sectionId: sec.id, sectionTitle: sec.title })), {
+            caption: `Tâches de la rubrique ${sec.title}`,
+            emptyTitle: sectionFilter === "done" ? "Rien de coché pour l'instant." : sectionFilter === "open" ? "Tout est fait ici." : "Aucune tâche."
+          })}
+          <form class="add-row" data-add="${esc(sec.id)}">
+            <input class="input" name="title" placeholder="Ajouter une tâche dans « ${esc(sec.title)} »" autocomplete="off" maxlength="200">
+            <button class="btn" type="submit">${icon("plus")}Ajouter</button>
+          </form>
         </div>
-      </div>
-
-      <div class="card" style="padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;gap:16px">
-        <div style="flex:1">${bar(st.pct, "accent")}</div>
-        <div style="font-family:var(--mono);font-size:13px;white-space:nowrap">${st.done} / ${st.total} · ${st.pct} %</div>
-      </div>
-
-      <div class="card">
-        ${list.length ? `<ul class="task-list">${list.map((t) => taskItem({ ...t, sectionId: sec.id, sectionTitle: sec.title })).join("")}</ul>`
-          : `<div class="empty"><strong>${sectionFilter === "done" ? "Rien de coché pour l'instant." : sectionFilter === "open" ? "Tout est fait ici." : "Aucune tâche."}</strong></div>`}
-        <form class="add-row" data-add="${esc(sec.id)}">
-          <input class="input" name="title" placeholder="Ajouter une tâche dans « ${esc(sec.title)} »" autocomplete="off" maxlength="200">
-          <button class="btn btn-sm" type="submit" style="height:36px">${icon("plus")}Ajouter</button>
-        </form>
-      </div>
-      <p style="color:var(--subtle);font-size:12px;margin-top:12px">Clique sur un titre pour le renommer. Le drapeau envoie la tâche dans « Prochaines actions ». Le statut se change en cliquant sur son étiquette.</p>
-    `;
+      </div></div>`;
   }
 
   // RevenueCat : rien n'est branché tant que config.revenueCatStatsUrl est vide.
@@ -442,73 +572,127 @@
       revenue.loading = false; revenue.fetched = true; render();
     }
   }
+  function money(v) {
+    const cur = (revenue.data && revenue.data.currency) || "EUR";
+    return new Intl.NumberFormat("fr-FR", { style: "currency", currency: cur }).format(Number(v) || 0);
+  }
+
+  // Données d'exemple du graphique des ventes (reprises du design), clairement signalées.
+  function demoSales(days) {
+    const base = [[96, 198], [82, 176], [88, 184], [80, 170], [90, 188], [85, 180], [92, 192], [78, 172], [74, 166], [79, 174], [72, 158], [76, 168], [70, 152], [74, 160], [68, 146], [71, 154], [65, 142], [63, 140], [59, 132], [56, 124], [58, 128], [52, 116], [40, 84], [38, 82], [46, 96], [69, 92], [62, 96], [75, 112], [77, 101], [78, 112]];
+    const today = startOfDay(new Date());
+    return base.slice(-days).map(([annual, monthly], i, arr) => ({
+      date: new Date(today.getTime() - (arr.length - 1 - i) * DAY),
+      annual: Math.round(annual / 10), monthly: Math.round(monthly / 10)
+    }));
+  }
 
   function viewRevenue() {
     const connected = !!config.revenueCatStatsUrl;
+    const d = revenue.data;
+    const pendingBadge = revenue.error ? `<span class="badge badge-waiting">${esc(revenue.error)}</span>` : `<span class="badge badge-outline">${icon("plug")}À connecter</span>`;
+    const val = (k, f) => (d && d[k] != null ? f(d[k]) : null);
+    const rows = demoSales(periods.sales);
+    charts.sales = {
+      rows,
+      series: [
+        { key: "annual", label: "Annuels (exemple)", color: "var(--chart-2)" },
+        { key: "monthly", label: "Mensuels (exemple)", color: "var(--chart-3)" }
+      ]
+    };
+    const cards = [
+      ["Abonnés actifs", val("activeSubscribers", (v) => String(v))],
+      ["Revenu mensuel", val("mrr", money)],
+      ["Revenus 28 jours", val("revenue28d", money)]
+    ];
     return `
-      <div class="page-head">
-        <div><h1>Revenus</h1><p>Ventes, abonnés et revenus de Prepzy, depuis RevenueCat.</p></div>
-        <span class="badge ${connected ? (revenue.data ? "done" : "waiting") : ""}">${icon("plug")}${connected ? (revenue.data ? "Connecté" : "Connexion configurée") : "À connecter"}</span>
-      </div>
+      <div class="page-title"><h1>Revenus</h1><p>ventes, abonnés et revenus de Prepzy, depuis RevenueCat.</p></div>
+      <div class="board"><div class="board-grid">
+        ${cards.map(([label, v]) => statCell(label, v ?? "—", v ? `<span class="delta">${esc(relTime(d.updatedAt) || "")}</span>` : pendingBadge, !v)).join("")}
 
-      ${revenueCards()}
+        ${chartCell({
+          key: "sales", title: "Ventes", period: periods.sales, series: charts.sales.series,
+          badgeHtml: `<span class="badge badge-outline">Données d'exemple</span>`,
+          desc: `Nouveaux abonnements par jour, ${periods.sales} derniers jours. Courbe d'exemple tant que RevenueCat n'est pas branché.`
+        })}
 
-      <div class="grid two-col">
-        <div class="placeholder">
-          <div>${icon("chart")}<strong style="margin-top:8px">Courbe des revenus</strong>À connecter : apparaîtra quand les statistiques RevenueCat seront branchées.</div>
+        <div class="cell span-3">
+          <div class="cell-head-row">
+            <div style="display:grid;gap:4px"><h2 class="cell-title">Brancher RevenueCat sans risque</h2><p class="cell-desc">La clé secrète ne doit jamais se trouver dans ce site public.</p></div>
+            <span class="badge ${connected ? (d ? "badge-done" : "badge-waiting") : "badge-outline"}">${icon("plug")}${connected ? (d ? "Connecté" : "Adresse configurée") : "À connecter"}</span>
+          </div>
+          <div class="cell-body" style="display:grid;gap:16px">
+            <ol class="steps">
+              <li><strong>Clé secrète côté serveur uniquement</strong>La clé RevenueCat va dans Secret Manager, lue par une Cloud Function du projet Firebase.</li>
+              <li><strong>La fonction renvoie des chiffres déjà calculés</strong>Abonnés, revenu mensuel, revenus récents : rien d'autre.</li>
+              <li><strong>Accès protégé</strong>La fonction vérifie un jeton personnel et n'accepte que l'adresse de ce tableau de bord.</li>
+              <li><strong>Adresse dans <code>config.js</code>, jeton saisi ici</strong>Le jeton reste dans ce navigateur, jamais dans le code.</li>
+            </ol>
+            <div class="callout">${icon("lock")}<div>Le détail est dans le <strong>README</strong> du dépôt, section « Brancher RevenueCat ».</div></div>
+            ${connected ? `<form id="token-form" style="display:flex;gap:8px">
+              <input class="input" type="password" name="token" placeholder="Jeton d'accès personnel" autocomplete="off" value="${localStorage.getItem(TOKEN_KEY) ? "••••••••" : ""}">
+              <button class="btn" type="submit">Enregistrer</button>
+            </form>` : ""}
+          </div>
         </div>
-        <div class="card card-pad">
-          <h3 style="margin:0 0 14px;font-size:14px">Brancher RevenueCat sans risque</h3>
-          <ol class="steps">
-            <li><strong>Clé secrète côté serveur uniquement</strong>La clé RevenueCat va dans Secret Manager, lue par une Cloud Function du projet Firebase. Jamais dans ce site.</li>
-            <li><strong>La fonction renvoie des chiffres déjà calculés</strong>Abonnés, essais, revenu mensuel : rien d'autre.</li>
-            <li><strong>Accès protégé</strong>La fonction vérifie un jeton personnel et n'accepte que l'adresse de ce tableau de bord.</li>
-            <li><strong>Adresse dans <code>config.js</code></strong>Puis jeton saisi ci-dessous, gardé dans ce navigateur seulement.</li>
-          </ol>
-          <div class="callout">${icon("lock")}<div>Le détail est dans le <strong>README</strong> du dépôt, section « Brancher RevenueCat ».</div></div>
-          ${connected ? `
-          <form id="token-form" style="display:flex;gap:8px;margin-top:14px">
-            <input class="input" type="password" name="token" placeholder="Jeton d'accès personnel" autocomplete="off" value="${localStorage.getItem(TOKEN_KEY) ? "••••••••" : ""}">
-            <button class="btn btn-sm" type="submit" style="height:36px">Enregistrer</button>
-          </form>` : ""}
-        </div>
-      </div>
-    `;
+      </div></div>`;
   }
 
   function viewData() {
     const all = allTasks();
     const exp = state.lastExportAt;
-    const stale = !exp || Date.now() - new Date(exp).getTime() > 7 * 864e5;
+    const stale = !exp || Date.now() - new Date(exp).getTime() > 7 * DAY;
     return `
-      <div class="page-head">
-        <div><h1>Sauvegarde</h1><p>L'état est gardé dans ce navigateur. Exporte-le régulièrement pour ne rien perdre.</p></div>
-      </div>
-
-      ${stale ? `<div class="callout" style="margin-bottom:16px">${icon("download")}<div><strong>${exp ? "Dernier export il y a plus d'une semaine." : "Aucun export pour l'instant."}</strong> Si tu vides les données du navigateur ou changes d'appareil, seule une sauvegarde JSON permet de tout retrouver.</div></div>` : ""}
-
-      <div class="grid two-col">
-        <div class="card card-pad">
-          <h3 style="margin:0 0 14px;font-size:14px">État actuel</h3>
-          <dl class="kv">
-            <dt>Rubriques</dt><dd>${state.sections.length}</dd>
-            <dt>Tâches</dt><dd>${all.length} (${all.filter((t) => t.status === "done").length} faites)</dd>
-            <dt>Dernière modification</dt><dd>${esc(relTime(state.updatedAt))}</dd>
-            <dt>Dernier export</dt><dd>${exp ? `${esc(fmtDate(exp))} (${esc(relTime(exp))})` : "jamais"}</dd>
-            <dt>Stockage</dt><dd>${storageOk ? "localStorage de ce navigateur" : `<span class="badge waiting">Indisponible : exporte tout de suite</span>`}</dd>
-          </dl>
-          <div class="data-actions">
-            <button class="btn" type="button" data-act="export">${icon("download")}Exporter en JSON</button>
-            <button class="btn btn-outline" type="button" data-act="import">${icon("upload")}Importer un JSON</button>
+      <div class="page-title"><h1>Sauvegarde</h1><p>l'état vit dans ce navigateur : exporte-le pour ne rien perdre.</p></div>
+      <div class="board"><div class="board-grid">
+        ${statCell("Dernier export", exp ? esc(relTime(exp)) : "jamais", stale ? `<span class="badge badge-waiting">À faire</span>` : `<span class="badge badge-done">À jour</span>`, !exp)}
+        ${statCell("Tâches enregistrées", `${all.length}`, "")}
+        ${statCell("Dernière modification", esc(relTime(state.updatedAt)), "")}
+        <div class="cell span-2">
+          <div class="cell-head"><h2 class="cell-title">Exporter ou importer</h2><p class="cell-desc">Un fichier JSON contient toutes tes rubriques, tâches et cases cochées.</p></div>
+          <div class="cell-body" style="display:grid;gap:16px">
+            ${stale ? `<div class="callout">${icon("download")}<div><strong>${exp ? "Dernier export il y a plus d'une semaine." : "Aucun export pour l'instant."}</strong> Si tu vides les données du navigateur ou changes d'appareil, seule une sauvegarde JSON permet de tout retrouver.</div></div>` : ""}
+            <dl class="kv">
+              <dt>Rubriques</dt><dd>${state.sections.length}</dd>
+              <dt>Tâches</dt><dd>${all.length} (${all.filter((t) => t.status === "done").length} faites)</dd>
+              <dt>Dernier export</dt><dd>${exp ? esc(fmtDate(exp)) : "jamais"}</dd>
+              <dt>Stockage</dt><dd>${storageOk ? "localStorage de ce navigateur" : `<span class="badge badge-destructive">Indisponible : exporte tout de suite</span>`}</dd>
+            </dl>
+            <div class="actions-row">
+              <button class="btn" type="button" data-act="export">${icon("download")}Exporter en JSON</button>
+              <button class="btn btn-outline" type="button" data-act="import">${icon("upload")}Importer un JSON</button>
+            </div>
           </div>
         </div>
-        <div class="card card-pad">
-          <h3 style="margin:0 0 6px;font-size:14px">Repartir de zéro</h3>
-          <p style="margin:0 0 14px;color:var(--muted)">Remet la liste de départ (fichier <code style="font-family:var(--mono);font-size:12px">data.js</code>). Tu pourras annuler juste après.</p>
-          <button class="btn btn-danger" type="button" data-act="reset">${icon("rotate")}Rétablir la liste de départ</button>
+        <div class="cell">
+          <div class="cell-head"><h2 class="cell-title">Repartir de zéro</h2><p class="cell-desc">Remet la liste de départ du fichier <code>data.js</code>. Tu pourras annuler juste après.</p></div>
+          <div class="cell-body"><button class="btn btn-destructive" type="button" data-act="reset">${icon("rotate")}Rétablir la liste de départ</button></div>
         </div>
+      </div></div>`;
+  }
+
+  // ---------- Barre latérale ----------
+  function renderSidebar(r) {
+    const na = nextActions();
+    const item = (href, ic, label, active, extra = "") =>
+      `<li><a class="menu-btn ${active ? "active" : ""}" href="${href}" ${active ? 'aria-current="page"' : ""}>${icon(ic)}<span class="label">${label}</span>${extra}</a></li>`;
+    $("#sidebar-nav").innerHTML = `
+      <div class="group">
+        <div class="group-label">Pilotage</div>
+        <ul class="menu">
+          ${item("#/", "grid", "Vue d'ensemble", r.name === "overview")}
+          ${item("#/actions", "list-checks", "Prochaines actions", r.name === "actions", na.now.length ? `<span class="count">${na.now.length}</span>` : "")}
+          ${item("#/revenus", "chart", "Revenus", r.name === "revenue")}
+        </ul>
       </div>
-    `;
+      <div class="group">
+        <div class="group-label">Rubriques</div>
+        <ul class="menu">
+          ${state.sections.map((s) => item(`#/rubrique/${esc(s.id)}`, secIcon(s.id), esc(s.title), r.name === "section" && r.id === s.id, `<span class="pct">${stats(s.tasks).pct}%</span>`)).join("")}
+        </ul>
+      </div>`;
+    document.querySelectorAll('.sidebar-footer [data-route]').forEach((a) => a.classList.toggle("active", a.dataset.route === r.name));
+    $("#bell-dot").hidden = !na.now.length;
   }
 
   // ---------- Rendu ----------
@@ -526,75 +710,97 @@
   function render() {
     const r = route();
     const routeKey = r.name + (r.id || "");
-    const activeEl = document.activeElement;
-    const keepAddFocus = activeEl && activeEl.closest && activeEl.closest("form[data-add]") ? activeEl.closest("form[data-add]").dataset.add : null;
+    const ae = document.activeElement;
+    const keepAdd = ae && ae.closest && ae.closest("form[data-add]") ? ae.closest("form[data-add]").dataset.add : null;
+    const scroll = view.scrollTop;
 
-    let html, crumb;
+    let html, crumb, ic;
     switch (r.name) {
-      case "actions": html = viewActions(); crumb = "Prochaines actions"; break;
-      case "revenue": html = viewRevenue(); crumb = "Revenus"; break;
-      case "data": html = viewData(); crumb = "Sauvegarde"; break;
+      case "actions": html = viewActions(); crumb = "Prochaines actions"; ic = "list-checks"; break;
+      case "revenue": html = viewRevenue(); crumb = "Revenus"; ic = "chart"; break;
+      case "data": html = viewData(); crumb = "Sauvegarde"; ic = "database"; break;
       case "section": {
         const sec = state.sections.find((s) => s.id === r.id);
-        html = viewSection(r.id); crumb = sec ? sec.title : "Rubrique"; break;
+        html = viewSection(r.id); crumb = sec ? sec.title : "Rubrique"; ic = secIcon(r.id); break;
       }
-      default: html = viewOverview(); crumb = "Vue d'ensemble";
+      default: html = viewOverview(); crumb = "Vue d'ensemble"; ic = "grid";
     }
     view.innerHTML = html;
-    $("#crumbs").innerHTML = `<span>Prepzy</span><span class="sep">/</span><strong>${esc(crumb)}</strong>`;
+    $("#crumb").innerHTML = `${icon(ic)}${esc(crumb)}`;
     document.title = `${crumb} · Prepzy`;
-
-    // Barre latérale
-    document.querySelectorAll(".nav-item[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === r.name));
-    $("#nav-sections").innerHTML = state.sections.map((s) => {
-      const st = stats(s.tasks);
-      return `<a href="#/rubrique/${esc(s.id)}" class="nav-item ${r.name === "section" && r.id === s.id ? "active" : ""}">${miniRing(st.pct)}${esc(s.title)}<span class="nav-pct">${st.pct}%</span></a>`;
-    }).join("");
-    const na = nextActions();
-    $("#nav-actions-count").textContent = na.now.length || "";
-    const tot = stats(allTasks());
-    $("#side-total").textContent = `${tot.pct} %`;
-    $("#side-total-bar").style.width = `${tot.pct}%`;
+    renderSidebar(r);
     $("#save-state").textContent = storageOk ? `Enregistré ${relTime(state.updatedAt)}` : "Non enregistré";
+    Object.keys(charts).forEach((k) => { if (view.querySelector(`[data-chart="${k}"]`)) drawChart(k); else delete charts[k]; });
 
-    if (keepAddFocus && r.name === "section") {
-      const inp = view.querySelector(`form[data-add="${CSS.escape(keepAddFocus)}"] input`);
+    if (keepAdd && r.name === "section") {
+      const inp = view.querySelector(`form[data-add="${CSS.escape(keepAdd)}"] input`);
       if (inp) inp.focus();
     }
     if (routeKey !== lastRouteKey) {
-      if (lastRouteKey !== null) { window.scrollTo(0, 0); view.focus({ preventScroll: true }); }
+      if (lastRouteKey !== null) { view.scrollTop = 0; view.focus({ preventScroll: true }); }
       lastRouteKey = routeKey;
-      document.body.classList.remove("menu-open");
+      closeSidebar();
+    } else {
+      view.scrollTop = scroll;
     }
-    if (r.name === "revenue" || r.name === "overview") {
-      if (config.revenueCatStatsUrl && !revenue.fetched && !revenue.loading) fetchRevenue();
-    }
+    if ((r.name === "revenue") && config.revenueCatStatsUrl && !revenue.fetched && !revenue.loading) fetchRevenue();
   }
 
-  // ---------- Événements ----------
-  view.addEventListener("click", (e) => {
-    const f = e.target.closest("[data-filter]");
-    if (f) { sectionFilter = f.dataset.filter; render(); return; }
-    const el = e.target.closest("[data-act]");
-    if (!el) return;
-    const id = el.dataset.id;
-    switch (el.dataset.act) {
-      case "done": toggleDone(id); break;
-      case "cycle": cycleStatus(id); break;
-      case "focus": toggleFocus(id); break;
-      case "delete": removeTask(id); break;
-      case "export": exportJson(); break;
-      case "import": $("#import-file").click(); break;
-      case "reset": resetToSeed(); break;
-      case "edit": startEdit(el, id); break;
-    }
+  // ---------- Recherche ----------
+  let searchSel = 0, searchHits = [];
+  function openSearch() {
+    $("#search-backdrop").hidden = false;
+    const inp = $("#search-input"); inp.value = ""; renderSearch(); inp.focus();
+  }
+  function closeSearch() { $("#search-backdrop").hidden = true; }
+  function renderSearch() {
+    const q = $("#search-input").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    searchHits = allTasks().filter((t) => !q || norm(t.title).includes(q) || norm(t.note).includes(q)).slice(0, 12);
+    searchSel = Math.min(searchSel, Math.max(0, searchHits.length - 1));
+    $("#search-results").innerHTML = searchHits.length ? searchHits.map((t, i) => `
+      <button type="button" class="search-item ${i === searchSel ? "sel" : ""} ${t.status === "done" ? "done" : ""}" data-i="${i}">
+        ${icon(t.status === "done" ? "check" : secIcon(t.sectionId))}<span class="t">${esc(t.title)}</span><span class="sec">${esc(t.sectionTitle)}</span>
+      </button>`).join("") : `<div class="search-empty">Aucune tâche trouvée.</div>`;
+  }
+  function pickSearch(i) {
+    const t = searchHits[i]; if (!t) return;
+    closeSearch();
+    sectionFilter = "all";
+    location.hash = `#/rubrique/${t.sectionId}`;
+    setTimeout(() => {
+      const row = view.querySelector(`tr[data-id="${CSS.escape(t.id)}"]`);
+      if (row) { row.scrollIntoView({ block: "center" }); row.style.background = "var(--muted)"; setTimeout(() => (row.style.background = ""), 1200); }
+    }, 30);
+  }
+  $("#search-input").addEventListener("input", () => { searchSel = 0; renderSearch(); });
+  $("#search-input").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); searchSel = Math.min(searchSel + 1, searchHits.length - 1); renderSearch(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); searchSel = Math.max(searchSel - 1, 0); renderSearch(); }
+    if (e.key === "Enter") { e.preventDefault(); pickSearch(searchSel); }
   });
+  $("#search-results").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) pickSearch(Number(b.dataset.i)); });
+  $("#search-backdrop").addEventListener("click", (e) => { if (e.target.id === "search-backdrop") closeSearch(); });
 
+  // ---------- Menu utilisateur et barre latérale mobile ----------
+  function closeUserMenu() { $("#user-menu").hidden = true; $("#user-btn").setAttribute("aria-expanded", "false"); }
+  $("#user-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const m = $("#user-menu"); m.hidden = !m.hidden;
+    $("#user-btn").setAttribute("aria-expanded", String(!m.hidden));
+  });
+  function openSidebar() { document.body.classList.add("menu-open"); $("#overlay").hidden = false; }
+  function closeSidebar() { document.body.classList.remove("menu-open"); $("#overlay").hidden = true; }
+  $("#sidebar-open").addEventListener("click", openSidebar);
+  $("#sidebar-close").addEventListener("click", closeSidebar);
+  $("#overlay").addEventListener("click", closeSidebar);
+
+  // ---------- Événements ----------
   function startEdit(el, id) {
     if (el.querySelector("input")) return;
     const f = findTask(id); if (!f) return;
     const input = document.createElement("input");
-    input.className = "input task-title-input";
+    input.className = "input title-input";
     input.value = f.task.title;
     input.maxLength = 200;
     el.textContent = "";
@@ -609,12 +815,39 @@
     input.addEventListener("blur", () => finish(true));
   }
 
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#user-menu") && !e.target.closest("#user-btn")) closeUserMenu();
+    const el = e.target.closest("[data-act]");
+    if (el) {
+      const id = el.dataset.id;
+      switch (el.dataset.act) {
+        case "done": toggleDone(id); break;
+        case "cycle": cycleStatus(id); break;
+        case "focus": toggleFocus(id); break;
+        case "delete": removeTask(id); break;
+        case "export": closeUserMenu(); exportJson(); break;
+        case "import": closeUserMenu(); $("#import-file").click(); break;
+        case "reset": closeUserMenu(); resetToSeed(); break;
+        case "theme": toggleTheme(); break;
+        case "search": closeUserMenu(); openSearch(); break;
+        case "edit": startEdit(el, id); break;
+      }
+      return;
+    }
+    const row = e.target.closest("tr[data-href]");
+    if (row && !e.target.closest("a")) location.hash = row.dataset.href;
+  });
+
+  view.addEventListener("change", (e) => {
+    if (e.target.matches("[data-filter]")) { sectionFilter = e.target.value; render(); }
+    if (e.target.matches("[data-period]")) { periods[e.target.dataset.period] = Number(e.target.value); render(); }
+  });
+
   view.addEventListener("submit", (e) => {
     const form = e.target;
     e.preventDefault();
     if (form.dataset.add) {
-      const input = form.elements.title;
-      if (addTask(form.dataset.add, input.value)) {
+      if (addTask(form.dataset.add, form.elements.title.value)) {
         const again = view.querySelector(`form[data-add="${CSS.escape(form.dataset.add)}"] input`);
         if (again) { again.value = ""; again.focus(); }
       }
@@ -625,25 +858,29 @@
     }
   });
 
+  // Raccourcis : D = thème, / ou Ctrl+K = recherche, Échap = fermer.
+  const isTyping = (t) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeSearch(); closeUserMenu(); closeSidebar(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); return; }
+    if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+    if (e.key.toLowerCase() === "d") toggleTheme();
+    if (e.key === "/") { e.preventDefault(); openSearch(); }
+  });
+
   $("#import-file").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) importJson(file);
     e.target.value = "";
   });
-  $("#quick-export").addEventListener("click", exportJson);
-  $("#theme-toggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-  });
-  $("#menu-btn").addEventListener("click", () => document.body.classList.toggle("menu-open"));
-  $("#scrim").addEventListener("click", () => document.body.classList.remove("menu-open"));
   window.addEventListener("hashchange", render);
-  // Si le site est ouvert dans deux onglets, on garde les deux à jour.
   window.addEventListener("storage", (e) => { if (e.key === STORE_KEY) { state = load(); render(); } });
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => Object.keys(charts).forEach(drawChart), 80); });
   setInterval(() => { $("#save-state").textContent = storageOk ? `Enregistré ${relTime(state.updatedAt)}` : "Non enregistré"; }, 30000);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => Object.keys(charts).forEach(drawChart));
 
-  // Première visite : on enregistre la liste de départ.
   if (!localStorage.getItem(STORE_KEY)) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { storageOk = false; } }
+  updateThemeLabel();
   render();
 })();

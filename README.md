@@ -5,19 +5,33 @@ Aucune installation, aucune étape de build : trois fichiers HTML/CSS/JS, publi�
 
 ## Ce qu'il fait
 
-- **Vue d'ensemble** : avancement total, tâches en cours et en attente, avancement par rubrique.
-- **Rubriques** (Administratif & Apple, Technique, Légal, Marketing, Lancement) : cocher, ajouter, renommer (clic sur le titre), supprimer (avec « Annuler »), changer le statut (à faire → en cours → en attente).
+- **Vue d'ensemble** : avancement total, tâches faites, tâches cochées cette semaine, courbe d'avancement sur 7 ou 30 jours, prochaines actions et avancement par rubrique.
+- **Rubriques** (Administratif & Apple, Technique, Légal, Marketing, Lancement) : cocher, ajouter, renommer (clic sur le titre), supprimer (avec « Annuler »), changer le statut (à faire → en cours → en attente), filtrer.
 - **Prochaines actions** : les tâches marquées d'un drapeau, ce qui attend un tiers, puis la première tâche ouverte de chaque rubrique.
-- **Revenus** : emplacement des chiffres RevenueCat, marqué « À connecter ».
+- **Revenus** : emplacement des chiffres RevenueCat, marqué « À connecter », et courbe des ventes avec des données d'exemple signalées comme telles.
 - **Sauvegarde** : export et import JSON, retour à la liste de départ.
-- Thème clair ou sombre (bouton en bas de la barre latérale).
+- **Recherche** de tâches et **thème** clair ou sombre.
+
+### Raccourcis
+
+| Touche | Action |
+| --- | --- |
+| `D` | Thème clair / sombre |
+| `/` ou `Ctrl+K` | Rechercher une tâche |
+| `Échap` | Fermer la recherche, le menu ou la barre latérale |
+
+## Design
+
+Le design reprend le bloc **dashboard-1** et le cadre **app-shell-1** d'Efferd (composants shadcn/ui, trouvés sur 21st.dev) : cadre centré de 64rem bordé à gauche et à droite, ligne pleine largeur sous l'en-tête, barre latérale de 16rem, cellules séparées par des lignes de 1px, palette neutre en oklch, police Geist, graphique en aires empilées avec halo au survol, tableaux aux lignes de 56px. Il est réécrit en HTML/CSS/JS sans React ni build ; les valeurs (couleurs, rayons, tailles, espacements) sont celles du design d'origine. L'orange Prepzy sert au logo, aux cases cochées et au drapeau.
+
+La courbe d'avancement est calculée à partir des dates de création et de fin des tâches : elle se remplit au fil des jours.
 
 ## Fichiers
 
 | Fichier | Rôle |
 | --- | --- |
 | `index.html` | Structure de la page et icônes |
-| `styles.css` | Style (palette neutre type shadcn/ui, orange Prepzy `#F97316` en accent) |
+| `styles.css` | Style (reprise du design Efferd dashboard-1, orange Prepzy `#F97316` en accent) |
 | `app.js` | Logique : état, rendu, sauvegarde |
 | `data.js` | **Liste de départ** des tâches (modifiable) |
 | `config.js` | Adresse des statistiques RevenueCat (vide pour l'instant) |
