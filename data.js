@@ -6,9 +6,10 @@
 //
 // statut : "todo" (à faire), "doing" (en cours), "waiting" (en attente d'un tiers), "done" (fait)
 // focus : true = la tâche apparaît dans « Prochaines actions »
+// deadline : date ISO (YYYY-MM-DD) optionnelle, affichée dans la vue tâche
 
 window.PREPZY_SEED = {
-  version: 1,
+  version: 2,
   sections: [
     {
       id: "admin",
@@ -32,6 +33,24 @@ window.PREPZY_SEED = {
       ]
     },
     {
+      id: "design",
+      title: "Design",
+      description: "Maquettes, identité visuelle et design system.",
+      tasks: [
+        { title: "Créer la maquette complète (13 écrans, Design Canvas)", status: "done",
+          note: "Maquette publiée sur Claude Artifacts et résumée sur le Drive." },
+        { title: "Définir la palette Prepzy (warm orange)", status: "done",
+          note: "Fond #FFFDFA, primaire #F97316, texte #241D18. Nunito pour les titres." },
+        { title: "Appliquer le nouveau style visuel dans l'app Flutter", status: "done" },
+        { title: "Intégrer la police Nunito dans l'app", status: "todo", focus: true },
+        { title: "Créer l'icône de l'app pour l'App Store", status: "todo",
+          note: "1024×1024, fond orange #F97316, lettre P blanche." },
+        { title: "Préparer les captures d'écran App Store", status: "todo",
+          note: "6.7\" et 6.1\" minimum. Basées sur la maquette." },
+        { title: "Designer l'écran de chargement (splash screen)", status: "todo" }
+      ]
+    },
+    {
       id: "tech",
       title: "Technique",
       description: "App Flutter, Firebase, paiements.",
@@ -40,13 +59,11 @@ window.PREPZY_SEED = {
         { title: "Passer l'identifiant en fr.prepzy.app", status: "done" },
         { title: "Cibler l'iPhone uniquement pour la v1", status: "done" },
         { title: "Demander le consentement RGPD pour le régime et les allergies", status: "done" },
-        { title: "Appliquer le nouveau style visuel (sans effet « IA »)", status: "done" },
         { title: "Déployer les règles Firestore", status: "done" },
         { title: "Déployer les Cloud Functions", status: "todo",
           note: "Après l'activation du compte de facturation Google Cloud." },
         { title: "Configurer RevenueCat : mensuel 7,99 €, annuel 39,99 €, essai 3 jours, webhook", status: "todo",
           link: "https://app.revenuecat.com/" },
-        { title: "Intégrer la police Nunito dans l'app", status: "todo" },
         { title: "Supprimer les anciennes apps « appdemo » dans Firebase", status: "todo",
           link: "https://console.firebase.google.com/" },
         { title: "Relier prepzy.fr à Firebase Hosting", status: "todo",
@@ -74,7 +91,7 @@ window.PREPZY_SEED = {
       tasks: [
         { title: "Relire les documents de la session Marketing sur le Drive", status: "todo" },
         { title: "Réserver le nom Prepzy sur les réseaux sociaux", status: "todo" },
-        { title: "Préparer la fiche App Store : captures d'écran et textes", status: "todo" }
+        { title: "Préparer la fiche App Store : textes de description", status: "todo" }
       ]
     },
     {

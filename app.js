@@ -12,7 +12,7 @@
     done: { label: "Fait", badge: "badge-done" }
   };
   const CYCLE = ["todo", "doing", "waiting"];
-  const SECTION_ICONS = { admin: "briefcase", tech: "code", legal: "scale", marketing: "megaphone", launch: "rocket" };
+  const SECTION_ICONS = { admin: "briefcase", design: "palette", tech: "code", legal: "scale", marketing: "megaphone", launch: "rocket" };
   const config = window.PREPZY_CONFIG || {};
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -65,6 +65,7 @@
       focus: !!t.focus,
       note: t.note ? String(t.note) : "",
       link: safeUrl(t.link) || "",
+      deadline: t.deadline && /^\d{4}-\d{2}-\d{2}$/.test(t.deadline) ? t.deadline : "",
       createdAt: t.createdAt || now,
       doneAt: status === "done" ? t.doneAt || null : null
     };
@@ -185,6 +186,28 @@
     f.task.title = title;
     save();
   }
+  function setDeadline(id, date) {
+    const f = findTask(id); if (!f) return;
+    f.task.deadline = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+    save();
+  }
+
+  function promptDeadline(btn) {
+    const id = btn.dataset.id;
+    const val = btn.dataset.val || "";
+    const inp = document.createElement("input");
+    inp.type = "date";
+    inp.className = "deadline-input";
+    inp.value = val;
+    btn.replaceWith(inp);
+    inp.focus();
+    inp.showPicker && inp.showPicker();
+    let done = false;
+    const finish = () => { if (done) return; done = true; setDeadline(id, inp.value); };
+    inp.addEventListener("change", finish);
+    inp.addEventListener("blur", finish);
+    inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { done = true; render(); } });
+  }
 
   function exportJson() {
     state.lastExportAt = new Date().toISOString();
@@ -278,11 +301,24 @@
     </div>`;
   }
 
+  function deadlineBadge(deadline) {
+    if (!deadline) return "";
+    const d = new Date(deadline + "T00:00:00");
+    const today = startOfDay(new Date());
+    const diff = Math.round((d - today) / DAY);
+    const label = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    if (diff < 0) return `<span class="badge badge-destructive" title="En retard de ${Math.abs(diff)} jour(s)">${icon("flag")}${label}</span>`;
+    if (diff === 0) return `<span class="badge badge-waiting" title="Échéance aujourd'hui">${icon("flag")}Aujourd'hui</span>`;
+    if (diff <= 3) return `<span class="badge badge-waiting" title="Dans ${diff} jour(s)">${icon("flag")}${label}</span>`;
+    return `<span class="badge badge-outline" title="Échéance le ${label}">${icon("flag")}${label}</span>`;
+  }
+
   function taskRow(t, opts = {}) {
     const link = safeUrl(t.link);
     const sub = [];
     if (t.note) sub.push(`<span>${esc(t.note)}</span>`);
     if (link) sub.push(`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon("external")}${esc(new URL(link).hostname.replace(/^www\./, ""))}</a>`);
+    if (t.deadline && t.status !== "done") sub.push(deadlineBadge(t.deadline));
     if (t.status === "done" && t.doneAt) sub.push(`<span>Fait ${esc(relTime(t.doneAt))}</span>`);
     return `<tr class="row ${t.status === "done" ? "is-done" : ""}" data-id="${t.id}">
       <td class="pl-6 w-check"><button type="button" class="check" data-act="done" data-id="${t.id}" role="checkbox" aria-checked="${t.status === "done"}" aria-label="${t.status === "done" ? "Décocher" : "Cocher"} « ${esc(t.title)} »">${icon("check")}</button></td>
@@ -294,6 +330,7 @@
       <td class="text-right nowrap">${statusBadge(t)}</td>
       <td class="pr-6 text-right nowrap w-check">
         <span class="row-actions">
+          ${t.status !== "done" ? `<button type="button" class="icon-btn ${t.deadline ? "on" : "reveal"}" data-act="deadline" data-id="${t.id}" data-val="${t.deadline || ""}" title="${t.deadline ? "Modifier l'échéance" : "Ajouter une échéance"}">${icon("calendar")}</button>` : ""}
           ${t.status !== "done" ? `<button type="button" class="icon-btn ${t.focus ? "on" : "reveal"}" data-act="focus" data-id="${t.id}" title="${t.focus ? "Retirer des prochaines actions" : "Ajouter aux prochaines actions"}" aria-pressed="${t.focus}">${icon("flag")}</button>` : ""}
           ${opts.noDelete ? "" : `<button type="button" class="icon-btn danger reveal" data-act="delete" data-id="${t.id}" title="Supprimer">${icon("trash")}</button>`}
         </span>
@@ -455,10 +492,13 @@
     };
     const g = growth(rows[0].done, rows[rows.length - 1].done);
 
+    const projectAge = Math.max(1, Math.round((Date.now() - new Date(state.createdAt).getTime()) / DAY));
+    const velocity = tot.done > 0 ? (projectAge / tot.done).toFixed(1) : "—";
+
     return `
       <div class="page-title">
         <h1>Content de te revoir, Robin !</h1>
-        <p>on avance sur Prepzy.</p>
+        <p>jour ${projectAge} du projet Prepzy — on avance.</p>
       </div>
       <div class="board"><div class="board-grid">
         ${statCell("Avancement total", `${tot.pct} %`, delta(tot.pct - pctWeekAgo, { suffix: " pts" }))}
@@ -478,6 +518,16 @@
           </div>
           <div class="cell-body-flush">${taskTable(list, { showSection: true, noDelete: true, caption: "Prochaines actions", emptyTitle: "Tout est coché.", emptyText: "Prepzy est prête à partir." })}</div>
         </div>
+
+        ${(() => {
+          const deadlines = allTasks().filter((t) => t.deadline && t.status !== "done")
+            .sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, 5);
+          if (!deadlines.length) return "";
+          return `<div class="cell cell-pb0 span-3">
+            <div class="cell-head"><h2 class="cell-title">${icon("calendar")} Prochaines échéances</h2><p class="cell-desc">Tâches avec une date limite.</p></div>
+            <div class="cell-body-flush">${taskTable(deadlines, { showSection: true, noDelete: true, caption: "Échéances" })}</div>
+          </div>`;
+        })()}
 
         <div class="cell cell-pb0 span-3">
           <div class="cell-head"><h2 class="cell-title">Rubriques</h2><p class="cell-desc">Avancement de chaque grand chantier.</p></div>
@@ -825,6 +875,7 @@
         case "cycle": cycleStatus(id); break;
         case "focus": toggleFocus(id); break;
         case "delete": removeTask(id); break;
+        case "deadline": promptDeadline(el); break;
         case "export": closeUserMenu(); exportJson(); break;
         case "import": closeUserMenu(); $("#import-file").click(); break;
         case "reset": closeUserMenu(); resetToSeed(); break;
