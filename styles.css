@@ -379,6 +379,13 @@ tr.is-done .task-title { color: var(--muted-foreground); text-decoration: line-t
 .task-sub a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
 .task-sub .i { width: 12px; height: 12px; }
 .title-input { height: 28px; margin: -4px 0 -4px -10px; width: calc(100% + 10px); }
+.deadline-input {
+  height: 28px; width: 130px; padding: 0 6px;
+  font-size: 12px; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8);
+  background: var(--background); color: var(--foreground);
+}
+.task-sub .badge { font-size: 11px; gap: 3px; }
+.task-sub .badge .i { width: 10px; height: 10px; }
 
 .check {
   width: 16px; height: 16px; padding: 0; flex: none;
