@@ -9,7 +9,7 @@
 // deadline : date ISO (YYYY-MM-DD) optionnelle, affichée dans la vue tâche
 
 window.PREPZY_SEED = {
-  version: 2,
+  version: 3,
   sections: [
     {
       id: "admin",
@@ -42,12 +42,13 @@ window.PREPZY_SEED = {
         { title: "Définir la palette Prepzy (warm orange)", status: "done",
           note: "Fond #FFFDFA, primaire #F97316, texte #241D18. Nunito pour les titres." },
         { title: "Appliquer le nouveau style visuel dans l'app Flutter", status: "done" },
-        { title: "Intégrer la police Nunito dans l'app", status: "todo", focus: true },
-        { title: "Créer l'icône de l'app pour l'App Store", status: "todo",
-          note: "1024×1024, fond orange #F97316, lettre P blanche." },
+        { title: "Intégrer la police Nunito dans l'app", status: "done" },
+        { title: "Créer l'icône de l'app pour l'App Store", status: "done",
+          note: "Logo P incliné sur dégradé paprika." },
         { title: "Préparer les captures d'écran App Store", status: "todo",
           note: "6.7\" et 6.1\" minimum. Basées sur la maquette." },
-        { title: "Designer l'écran de chargement (splash screen)", status: "todo" }
+        { title: "Designer l'écran de chargement (splash screen)", status: "done",
+          note: "Animation d'ouverture avec logo incliné sur dégradé paprika." }
       ]
     },
     {
@@ -60,6 +61,7 @@ window.PREPZY_SEED = {
         { title: "Cibler l'iPhone uniquement pour la v1", status: "done" },
         { title: "Demander le consentement RGPD pour le régime et les allergies", status: "done" },
         { title: "Déployer les règles Firestore", status: "done" },
+        { title: "Traduire l'app en anglais (i18n)", status: "done" },
         { title: "Déployer les Cloud Functions", status: "todo",
           note: "Après l'activation du compte de facturation Google Cloud." },
         { title: "Configurer RevenueCat : mensuel 7,99 €, annuel 39,99 €, essai 3 jours, webhook", status: "todo",
