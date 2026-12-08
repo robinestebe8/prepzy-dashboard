@@ -61,7 +61,19 @@ puis ouvre http://localhost:5173.
 
 ## Modifier la liste de départ
 
-Édite `data.js`. Elle n'est chargée qu'à la première visite : pour l'appliquer ensuite, va dans **Sauvegarde → Rétablir la liste de départ** (exporte avant si tu veux garder ton avancement).
+`data.js` sert à la fois de liste de départ et de source de mises à jour :
+
+1. Modifie les tâches dans `data.js` (chaque tâche garde son `id`, ne le change pas).
+2. **Augmente `version` de 1.**
+3. Pousse sur `main`. À la visite suivante, chaque navigateur applique les changements : nouvelles rubriques et tâches, nouveaux statuts, drapeaux et notes. Un petit message indique le nombre de changements.
+
+Règles de la synchronisation :
+- une tâche cochée dans le navigateur n'est jamais décochée ;
+- les tâches ajoutées à la main dans le navigateur ne sont pas touchées ;
+- une tâche de la liste supprimée dans le navigateur ne revient pas ;
+- pour renommer une tâche, change son titre et ajoute l'ancien dans `was: ["ancien titre"]`.
+
+« Rétablir la liste de départ » (page Sauvegarde) repart de zéro avec `data.js`.
 
 ## Mise en ligne sur GitHub Pages
 

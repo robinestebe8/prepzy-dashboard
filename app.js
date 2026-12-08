@@ -12,7 +12,7 @@
     done: { label: "Fait", badge: "badge-done" }
   };
   const CYCLE = ["todo", "doing", "waiting"];
-  const SECTION_ICONS = { admin: "briefcase", design: "palette", tech: "code", legal: "scale", marketing: "megaphone", launch: "rocket" };
+  const SECTION_ICONS = { admin: "briefcase", play: "smartphone", design: "palette", tech: "code", legal: "scale", marketing: "megaphone", launch: "rocket" };
   const config = window.PREPZY_CONFIG || {};
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -49,6 +49,7 @@
     const now = new Date().toISOString();
     return {
       version: 1, createdAt: now, updatedAt: now, lastExportAt: null,
+      seedVersion: seed.version || 0, removedSeedIds: [],
       sections: seed.sections.map((s) => ({
         id: s.id, title: s.title, description: s.description || "",
         tasks: s.tasks.map((t) => normalizeTask(t, now))
@@ -85,7 +86,62 @@
     return fromSeed();
   }
 
+  // Synchronisation avec la liste de départ (data.js).
+  // Quand sa « version » augmente, on applique ses changements à l'état du navigateur :
+  // nouvelles rubriques et tâches, nouveaux statuts, drapeaux, notes.
+  // On ne décoche jamais une tâche faite, on ne touche pas aux tâches ajoutées à la main,
+  // et une tâche de la liste supprimée dans le navigateur n'est pas remise.
+  const normTitle = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  const seedIds = () => new Set((window.PREPZY_SEED?.sections || []).flatMap((sec) => sec.tasks.map((t) => t.id).filter(Boolean)));
+  function syncSeed(s) {
+    const seed = window.PREPZY_SEED;
+    if (!seed || !seed.version || (s.seedVersion || 0) >= seed.version) return 0;
+    const now = new Date().toISOString();
+    const removed = new Set(s.removedSeedIds || []);
+    const everything = () => s.sections.flatMap((sec) => sec.tasks.map((t) => ({ sec, t })));
+    let changes = 0;
+    seed.sections.forEach((ss, si) => {
+      let sec = s.sections.find((x) => x.id === ss.id);
+      if (!sec) {
+        sec = { id: ss.id, title: ss.title, description: ss.description || "", tasks: [] };
+        s.sections.splice(Math.min(si, s.sections.length), 0, sec);
+        changes++;
+      } else {
+        sec.title = ss.title;
+        if (ss.description) sec.description = ss.description;
+      }
+      ss.tasks.forEach((st) => {
+        if (!st.id) return;
+        const keys = [st.title, ...(st.was || [])].map(normTitle);
+        const hit = everything().find((x) => x.t.id === st.id) || everything().find((x) => keys.includes(normTitle(x.t.title)));
+        if (!hit) {
+          if (removed.has(st.id)) return;
+          sec.tasks.push(normalizeTask(st, now));
+          changes++;
+          return;
+        }
+        const t = hit.t;
+        t.id = st.id;
+        if (t.title !== st.title) { t.title = st.title; changes++; }
+        const target = STATUS[st.status] ? st.status : "todo";
+        if (t.status !== target && t.status !== "done") {
+          t.status = target;
+          if (target === "done") { t.doneAt = st.doneAt || now; t.focus = false; }
+          changes++;
+        }
+        if (t.status !== "done" && t.focus !== !!st.focus) { t.focus = !!st.focus; changes++; }
+        if (st.note !== undefined && (st.note || "") !== t.note) { t.note = st.note || ""; changes++; }
+        if (st.link && !t.link) t.link = safeUrl(st.link) || "";
+        if (st.deadline && !t.deadline) t.deadline = st.deadline;
+      });
+    });
+    s.seedVersion = seed.version;
+    return changes;
+  }
+
   let state = load();
+  const seedBefore = state.seedVersion;
+  const seedChanges = syncSeed(state);
   let storageOk = true;
 
   function save() {
@@ -166,9 +222,12 @@
     const f = findTask(id); if (!f) return;
     const { sec, task, index } = f;
     sec.tasks.splice(index, 1);
+    const fromSeedList = seedIds().has(task.id);
+    if (fromSeedList) state.removedSeedIds = [...new Set([...(state.removedSeedIds || []), task.id])];
     save();
     toast("Tâche supprimée", "Annuler", () => {
       const s = state.sections.find((x) => x.id === sec.id);
+      if (fromSeedList) state.removedSeedIds = (state.removedSeedIds || []).filter((x) => x !== task.id);
       if (s) { s.tasks.splice(Math.min(index, s.tasks.length), 0, task); save(); }
     });
   }
@@ -234,11 +293,13 @@
       const previous = state;
       state = {
         version: 1, createdAt: data.createdAt || now, updatedAt: now, lastExportAt: data.lastExportAt || null,
+        seedVersion: data.seedVersion || 0, removedSeedIds: Array.isArray(data.removedSeedIds) ? data.removedSeedIds : [],
         sections: data.sections.map((s) => ({
           id: String(s.id), title: String(s.title), description: String(s.description || ""),
           tasks: s.tasks.map((t) => normalizeTask(t, now))
         }))
       };
+      syncSeed(state);
       save();
       toast("Sauvegarde importée", "Annuler", () => { state = previous; save(); });
     };
@@ -804,8 +865,8 @@
   }
   function closeSearch() { $("#search-backdrop").hidden = true; }
   function renderSearch() {
-    const q = $("#search-input").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const q = $("#search-input").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     searchHits = allTasks().filter((t) => !q || norm(t.title).includes(q) || norm(t.note).includes(q)).slice(0, 12);
     searchSel = Math.min(searchSel, Math.max(0, searchHits.length - 1));
     $("#search-results").innerHTML = searchHits.length ? searchHits.map((t, i) => `
@@ -931,7 +992,8 @@
   setInterval(() => { $("#save-state").textContent = storageOk ? `Enregistré ${relTime(state.updatedAt)}` : "Non enregistré"; }, 30000);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => Object.keys(charts).forEach(drawChart));
 
-  if (!localStorage.getItem(STORE_KEY)) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { storageOk = false; } }
+  if (!localStorage.getItem(STORE_KEY) || seedChanges || state.seedVersion !== seedBefore) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { storageOk = false; } }
   updateThemeLabel();
   render();
+  if (seedChanges) toast(`Liste mise à jour : ${plural(seedChanges, "changement", "changements")}`);
 })();
