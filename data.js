@@ -13,7 +13,7 @@
 // deadline : date ISO (AAAA-MM-JJ) optionnelle. doneAt : date de fin, pour la courbe d'avancement.
 
 window.PREPZY_SEED = {
-  version: 6,
+  version: 7,
   sections: [
     {
       id: "admin",
@@ -118,8 +118,8 @@ window.PREPZY_SEED = {
           was: ["Configurer RevenueCat : mensuel 7,99 €, annuel 39,99 €, essai 3 jours, webhook"],
           note: "Compte de service Google créé, invité dans la Play Console, clé déposée.", doneAt: "2026-12-12T12:00:00",
           link: "https://app.revenuecat.com/" },
-        { id: "tech-rc-propagation", title: "Propagation des droits RevenueCat par Google", status: "done",
-          note: "Identifiants valides.", doneAt: "2026-12-12T18:00:00" },
+        { id: "tech-rc-propagation", title: "Propagation des droits RevenueCat par Google", status: "waiting",
+          note: "Vérification des identifiants Google par RevenueCat : 24 à 36 h. Ne bloque rien." },
         { id: "tech-rc-app", title: "Brancher RevenueCat dans l'appli (build sans DEMO_PAYWALL, achat test)", status: "done", focus: false,
           note: "Version 0.0.8 (build 11) en test interne. Achat test réussi : essai de 3 jours sur l'annuel, renouvellement reçu.", doneAt: "2026-12-12T18:00:00" },
         { id: "tech-paywall-prices", title: "Vérifier le paywall aux bons prix", status: "done", focus: false,
@@ -127,8 +127,10 @@ window.PREPZY_SEED = {
         { id: "tech-trial-reminder", title: "Rappel avant la fin de l'essai gratuit", status: "done", doneAt: "2026-12-12T18:00:00" },
         { id: "tech-cancel-button", title: "Bouton de résiliation dans l'appli", status: "done",
           note: "Bouton « Gérer mon abonnement ».", doneAt: "2026-12-12T18:00:00" },
-        { id: "tech-rc-webhook", title: "Brancher le webhook RevenueCat vers Firebase", status: "done", doneAt: "2026-12-12T18:00:00" },
-        { id: "tech-rtdn", title: "Activer les notifications Google en temps réel", status: "done", doneAt: "2026-12-12T18:00:00" },
+        { id: "tech-rc-webhook", title: "Brancher le webhook RevenueCat vers Firebase", status: "done",
+          note: "Testé le 12 déc. avec un vrai renouvellement de test.", doneAt: "2026-12-12T18:00:00" },
+        { id: "tech-rtdn", title: "Activer les notifications Google en temps réel", status: "done",
+          note: "Pub/Sub vers RevenueCat, testé le 12 déc.", doneAt: "2026-12-12T18:00:00" },
         { id: "tech-delete-page", title: "Page web de suppression de compte", status: "done", focus: false, link: "https://prepzy.fr/supprimer-compte/", doneAt: "2026-12-13T10:00:00",
           note: "Demandée par Google Play." },
         { id: "tech-old-apps", title: "Supprimer les anciennes apps « appdemo » dans Firebase", status: "todo",

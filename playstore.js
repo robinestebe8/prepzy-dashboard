@@ -24,13 +24,12 @@
   const TICKET = [
     ["En attente de Google", [
       ["wt", "Examen de la version 1.0.0 (12)", "Envoyée le 12 déc. au soir. Production en France seulement, publication gérée désactivée : l'appli sort toute seule dès l'approbation, en 1 à 7 jours. N'envoie aucun changement pendant l'examen : ça le relance à zéro.", "g"],
-      ["wt", "Vérification des droits Google par RevenueCat", "Délai côté Google. Ensuite, brancher les notifications développeur Google.", "g"],
+      ["wt", "Vérification des droits Google par RevenueCat", "Délai de 24 à 36 h côté Google. Ne bloque rien.", "g"],
       ["wt", "Validation de l'IBAN", "Saisi dans le compte marchand, en attente de validation par Google.", "g"],
     ]],
     ["Reste à faire", [
       ["", "TikTok « l'appli arrive dans quelques jours »", "Le prochain, pendant l'examen.", "c"],
       ["", "TikTok de sortie", "Le jour de la validation par Google.", "c"],
-      ["", "Brancher les notifications développeur Google", "Après la vérification RevenueCat.", "k"],
       ["", "Médiateur de la consommation (CM2C, 48 € pour 3 ans)", "Obligatoire en France pour vendre à des particuliers.", "r"],
       ["", "Programme de frais réduits à 15 %", "À accepter dans la Play Console avant les premières ventes.", "r"],
       ["", "Sortir les mails de support des spams", "support@prepzy.fr arrive dans les spams de la boîte Gmail : un filtre suffit.", "r"],
@@ -41,6 +40,7 @@
       ["ok", "Page des conditions à jour", "prepzy.fr/conditions affiche les prix finaux.", "c"],
       ["ok", "Page de suppression de compte en ligne", "prepzy.fr/supprimer-compte, demandée par Google Play.", "c"],
       ["ok", "Paiements réels branchés dans l'appli", "RevenueCat, paywall aux bons prix, rappel avant la fin de l'essai, bouton « Gérer mon abonnement », webhook vers Firebase. Achat test réussi sur le Pixel.", "k"],
+      ["ok", "Notifications Google en temps réel et webhook", "Pub/Sub vers RevenueCat, puis RevenueCat vers Firebase. Testés le 12 déc. avec un vrai renouvellement de test.", "k"],
       ["ok", "Abonnement prepzy_premium créé", "Mensuel et annuel, prix saisis hors taxes (Google ajoute la TVA).", "c"],
       ["ok", "RevenueCat configuré", "Appli fr.prepzy.app, droit « premium », offre par défaut mensuel + annuel, compte de service Google invité dans la console.", "c"],
       ["ok", "Compte marchand créé", "Profil de paiement en place.", "r"],
