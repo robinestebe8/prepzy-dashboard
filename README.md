@@ -35,6 +35,7 @@ La courbe d'avancement est calculée à partir des dates de création et de fin 
 | `app.js` | Logique : état, rendu, sauvegarde |
 | `data.js` | **Liste de départ** des tâches (modifiable) |
 | `config.js` | Adresse des statistiques RevenueCat (vide pour l'instant) |
+| `playstore.js`, `playstore.css`, `playstore/` | Page **Sortie Play Store** : point d'étape, fiche à copier et visuels, dans la DA de Prepzy (texte modifiable en haut de `playstore.js`) |
 | `.github/workflows/pages.yml` | Publication automatique sur GitHub Pages à chaque push sur `main` |
 
 ## Lancer en local

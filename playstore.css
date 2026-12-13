@@ -1,0 +1,109 @@
+/* Page « Sortie Play Store » : direction artistique de Prepzy (orange, brun, kraft, Nunito).
+   Tout est rangé sous .ps pour ne pas toucher au reste du tableau de bord. */
+.ps {
+  --ps-bg: #fffdfa; --ps-ink: #2a1a10; --ps-mut: #7a6555; --ps-card: #fff; --ps-line: #eae2d8;
+  --ps-or: #f97316; --ps-deep: #c2410c; --ps-kraft: #f1e3cc; --ps-ok: #2f7d4a; --ps-wait: #b7791f;
+  --ps-ok-bg: #e0f2e9; --ps-wait-bg: #fdf3d7;
+  background: var(--ps-bg); color: var(--ps-ink);
+  font: 16px/1.55 Nunito, system-ui, sans-serif;
+  overflow-x: clip;
+  container-type: inline-size;
+}
+html.dark .ps {
+  --ps-bg: #1b1410; --ps-ink: #f6ece2; --ps-mut: #bba796; --ps-card: #261c16; --ps-line: #3a2c22;
+  --ps-deep: #fb8a3c; --ps-kraft: #3a2a1c; --ps-ok: #6fd08f; --ps-wait: #f2c35b;
+  --ps-ok-bg: #1f3a2a; --ps-wait-bg: #3a3018;
+}
+.ps *, .ps *::before, .ps *::after { box-sizing: border-box; min-width: 0; }
+.ps-band { padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 40px); }
+.ps-tight { padding-top: 0; }
+.ps-kraft { background: var(--ps-kraft); }
+.ps-hero { background: linear-gradient(135deg, #f97316, #c2410c); color: #fff; }
+.ps h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.05; margin: 0 0 14px; font-weight: 900; text-wrap: balance; letter-spacing: 0; }
+.ps h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.1; margin: 0 0 8px; font-weight: 900; text-wrap: balance; letter-spacing: 0; }
+.ps h3 { font-size: 19px; margin: 0 0 6px; font-weight: 800; letter-spacing: 0; }
+.ps-lead { font-size: 18px; max-width: 62ch; margin: 0; }
+.ps-lead.ps-small { font-size: 16px; }
+.ps-note { font-size: 14px; color: var(--ps-mut); }
+.ps a { color: var(--ps-deep); }
+.ps ul { padding-left: 20px; margin: 6px 0; }
+.ps li { margin: 3px 0; }
+.ps p { margin: 0; }
+.ps-box p, .ps-box ul { margin-top: 4px; }
+
+/* La route de lancement */
+.ps-route { margin-top: 30px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.ps-stop { position: relative; padding: 0 4px; text-align: center; }
+.ps-stop::before { content: ""; position: absolute; top: 21px; left: 0; right: 0; height: 4px; background: rgba(255,255,255,.35); }
+.ps-stop:first-child::before { left: 50%; }
+.ps-stop:last-child::before { right: 50%; }
+.ps-stop.done::before { background: #fff; }
+.ps-dot { position: relative; width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; font-weight: 900; font-size: 18px; background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.5); }
+.ps-stop.done .ps-dot { background: #fff; color: #c2410c; border-color: #fff; }
+.ps-stop.here .ps-dot { background: #fde68a; color: #7c2d12; border-color: #fff; box-shadow: 0 0 0 7px rgba(253,230,138,.35); animation: ps-pulse 2s infinite; }
+@keyframes ps-pulse { 50% { box-shadow: 0 0 0 13px rgba(253,230,138,.12); } }
+@media (prefers-reduced-motion: reduce) { .ps-stop.here .ps-dot { animation: none; } }
+.ps-stop b { display: block; font-size: 14px; line-height: 1.2; }
+.ps-stop small { display: block; font-size: 12.5px; opacity: .88; margin-top: 3px; }
+.ps-tag { display: inline-block; background: #fde68a; color: #7c2d12; border-radius: 99px; padding: 1px 9px; font-size: 13px; font-weight: 800; margin-top: 6px; }
+@container (max-width: 820px) {
+  .ps-route { grid-template-columns: 1fr; gap: 4px; }
+  .ps-stop { display: grid; grid-template-columns: 52px 1fr; text-align: left; align-items: center; gap: 10px; padding: 0; }
+  .ps-stop::before { top: 0; bottom: 0; left: 21px; right: auto; width: 4px; height: auto; }
+  .ps-stop:first-child::before { top: 50%; left: 21px; }
+  .ps-stop:last-child::before { bottom: 50%; right: auto; }
+  .ps-dot { margin: 0; }
+}
+
+/* Cartes et ticket de caisse */
+.ps-verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 12px; }
+.ps-box { background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 16px; padding: 18px 20px; }
+.ps-box.hot { background: var(--ps-kraft); border-color: transparent; }
+.ps-receipt { margin-top: 16px; background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 4px; padding: 6px 0; box-shadow: 0 10px 30px -18px rgba(80,40,10,.5); position: relative; }
+.ps-receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: radial-gradient(circle at 8px 0, transparent 7px, var(--ps-card) 8px) 0 0 / 16px 10px; }
+.ps-sec { padding: 12px 20px 4px; font-weight: 900; font-size: 15px; color: var(--ps-deep); border-top: 2px dashed var(--ps-line); }
+.ps-sec:first-child { border-top: 0; }
+.ps-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; padding: 9px 20px; align-items: start; }
+.ps-row + .ps-row { border-top: 1px dotted var(--ps-line); }
+.ps-ck { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--ps-line); display: grid; place-items: center; font-weight: 900; font-size: 14px; margin-top: 2px; }
+.ps-row.ok .ps-ck { background: var(--ps-ok); border-color: var(--ps-ok); color: #fff; }
+.ps-row.wt .ps-ck { border-color: var(--ps-wait); color: var(--ps-wait); }
+.ps-row p { margin: 2px 0 0; color: var(--ps-mut); font-size: 15px; }
+.ps-who { font-size: 13px; font-weight: 800; white-space: nowrap; border-radius: 99px; padding: 2px 10px; background: var(--ps-kraft); }
+.ps-who.r { background: #f97316; color: #fff; }
+.ps-who.c { background: var(--ps-ok-bg); color: var(--ps-ok); }
+.ps-who.g { background: var(--ps-wait-bg); color: var(--ps-wait); }
+@container (max-width: 520px) { .ps-row { grid-template-columns: 28px minmax(0, 1fr); } .ps-who { grid-column: 2; justify-self: start; } }
+
+/* Fiche à copier */
+.ps-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px; align-items: start; margin-top: 22px; }
+.ps-field { margin-top: 16px; }
+.ps-field:first-child { margin-top: 0; }
+.ps-fh { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ps-fh > span:first-child { font-weight: 800; }
+.ps-cnt { font-size: 13px; color: var(--ps-mut); white-space: nowrap; margin-left: auto; }
+.ps-cnt.bad { color: #dc2626; font-weight: 800; }
+.ps-txt { margin-top: 6px; background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; font-size: 15px; }
+.ps-txt.long { max-height: 360px; overflow: auto; }
+.ps-cp { font: inherit; font-size: 14px; font-weight: 800; min-height: 36px; padding: 4px 14px; border-radius: 99px; border: 2px solid var(--ps-or); background: transparent; color: var(--ps-deep); cursor: pointer; }
+.ps-cp:focus-visible, .ps-tabs button:focus-visible, .ps-gal:focus-visible { outline: 3px solid var(--ps-or); outline-offset: 2px; }
+.ps-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ps-tabs button { font: inherit; font-weight: 800; min-height: 44px; padding: 6px 18px; border-radius: 99px; border: 2px solid var(--ps-line); background: var(--ps-card); color: var(--ps-ink); cursor: pointer; }
+.ps-tabs button[aria-selected="true"] { background: var(--ps-or); border-color: var(--ps-or); color: #fff; }
+.ps table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+.ps th, .ps td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--ps-line); vertical-align: top; overflow-wrap: anywhere; }
+.ps th { font-size: 13px; color: var(--ps-mut); }
+
+/* Visuels */
+.ps-gal { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 16px 2px; margin-top: 6px; }
+.ps-gal img { flex: none; width: min(220px, 58vw); height: auto; scroll-snap-align: start; border-radius: 14px; box-shadow: 0 12px 24px -14px rgba(80,30,0,.6); }
+.ps-gnav { display: flex; gap: 10px; }
+.ps-shot { display: block; width: 100%; height: auto; border-radius: 10px; margin-top: 8px; }
+
+@container (max-width: 600px) {
+  .ps table { font-size: 13px; }
+  .ps-stack thead { display: none; }
+  .ps-stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--ps-line); }
+  .ps-stack td { display: flow-root; border: 0; padding: 3px 0 3px 8em; }
+  .ps-stack td::before { content: attr(data-l); float: left; width: 7.5em; margin-left: -8em; font-weight: 800; }
+}

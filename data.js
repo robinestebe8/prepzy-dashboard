@@ -13,7 +13,7 @@
 // deadline : date ISO (AAAA-MM-JJ) optionnelle. doneAt : date de fin, pour la courbe d'avancement.
 
 window.PREPZY_SEED = {
-  version: 5,
+  version: 6,
   sections: [
     {
       id: "admin",
@@ -66,13 +66,15 @@ window.PREPZY_SEED = {
           note: "Après la vérification d'identité." },
         { id: "play-create-app", title: "Créer l'appli dans la Play Console et inviter le compte Gmail de Prepzy en admin", status: "done", doneAt: "2026-12-12T12:00:00" },
         { id: "play-subscription", title: "Créer l'abonnement prepzy_premium dans la Play Console", status: "done",
-          note: "5,99 €/mois et 34,99 €/an TTC, essai gratuit de 3 jours sur l'annuel, 175 pays.", doneAt: "2026-12-12T12:00:00" },
+          note: "Prix finaux : 4,99 €/mois et 29,99 €/an TTC, badge -50 %, essai gratuit de 3 jours sur l'annuel.", doneAt: "2026-12-12T12:00:00" },
         { id: "play-fees", title: "Accepter le programme de frais à 15 %", status: "todo", focus: true },
         { id: "play-listing", title: "Fiche Play Store : textes et visuels", status: "todo" },
         { id: "play-forms", title: "Remplir « Sécurité des données » et la classification du contenu", status: "todo" },
-        { id: "play-aab", title: "Audit, build 1.0 et envoi à Google", status: "todo", focus: true,
+        { id: "play-aab", title: "Audit, build 1.0 et envoi à Google", status: "done", focus: false,
           was: ["Générer l'AAB signé et publier"],
-          note: "Ce week-end, Robin clique lui-même. Puis 1 à 7 jours d'examen.", deadline: "2026-12-13" }
+          note: "Version 1.0.0 (12) envoyée le 12 déc. au soir. Production France seulement, sortie automatique dès l'approbation.", doneAt: "2026-12-12T22:00:00" },
+        { id: "play-review", title: "Examen de la 1.0 par Google", status: "waiting", focus: true,
+          note: "1 à 7 jours. N'envoyer aucun changement pendant l'examen : ça le relance à zéro." }
       ]
     },
     {
@@ -127,7 +129,7 @@ window.PREPZY_SEED = {
           note: "Bouton « Gérer mon abonnement ».", doneAt: "2026-12-12T18:00:00" },
         { id: "tech-rc-webhook", title: "Brancher le webhook RevenueCat vers Firebase", status: "done", doneAt: "2026-12-12T18:00:00" },
         { id: "tech-rtdn", title: "Activer les notifications Google en temps réel", status: "done", doneAt: "2026-12-12T18:00:00" },
-        { id: "tech-delete-page", title: "Page web de suppression de compte", status: "todo", focus: true,
+        { id: "tech-delete-page", title: "Page web de suppression de compte", status: "done", focus: false, link: "https://prepzy.fr/supprimer-compte/", doneAt: "2026-12-13T10:00:00",
           note: "Demandée par Google Play." },
         { id: "tech-old-apps", title: "Supprimer les anciennes apps « appdemo » dans Firebase", status: "todo",
           link: "https://console.firebase.google.com/" }
@@ -145,6 +147,7 @@ window.PREPZY_SEED = {
           note: "En ligne sur Firebase Hosting, avec la page d'accueil.",
           link: "https://appdemo-repas.web.app", doneAt: "2026-12-08T12:00:00" },
         { id: "legal-terms-prices", title: "Redéployer prepzy.fr/conditions avec les nouveaux prix", status: "done",
+          note: "Prix finaux : 4,99 €/mois et 29,99 €/an.",
           link: "https://prepzy.fr/conditions", doneAt: "2026-12-12T12:00:00" },
         { id: "legal-phone", title: "Décider : téléphone dans les mentions légales (obligatoire, LCEN)", status: "todo", focus: true },
         { id: "legal-mediator", title: "Adhérer à un médiateur de la consommation", status: "todo", focus: true,
@@ -168,9 +171,11 @@ window.PREPZY_SEED = {
         { id: "mkt-carousel-1-post", title: "Publier le carrousel TikTok n°1", status: "done", focus: false, doneAt: "2026-12-12T12:00:00",
           note: "Entre 18 h et 21 h." },
         { id: "mkt-tiktok-02-04", title: "Publier les TikTok n°02 à n°04", status: "done",
-          note: "Le n°02 « végé enfants » dépasse 1 200 vues. 12 abonnés au 12 déc.", doneAt: "2026-12-12T12:00:00" },
+          note: "n°03 publié, n°04 programmé le 12 déc. à 19 h. Le n°02 « végé enfants » dépasse 1 200 vues.", doneAt: "2026-12-12T12:00:00" },
         { id: "mkt-target", title: "Choisir le public visé", status: "done",
           note: "Familles et mamans de 30 ans et plus, pas les étudiants.", doneAt: "2026-12-12T12:00:00" },
+        { id: "mkt-tiktok-teaser", title: "TikTok « l'appli arrive dans quelques jours »", status: "todo", focus: true },
+        { id: "mkt-tiktok-launch", title: "TikTok de sortie, le jour de la validation", status: "todo" },
         { id: "mkt-tiktok-review", title: "Faire le bilan TikTok", status: "todo", deadline: "2026-12-13" },
         { id: "mkt-carousel-2", title: "Carrousel TikTok n°2 : format « menu de la semaine » cosy", status: "todo", note: "Plus tard." },
         { id: "mkt-socials", title: "Réserver le nom Prepzy sur les autres réseaux sociaux", status: "todo",
@@ -184,7 +189,9 @@ window.PREPZY_SEED = {
       description: "Tests, envoi et validation Apple et Google.",
       tasks: [
         { id: "launch-direct", title: "Décider : sortie directe, sans pré-inscription", status: "done",
-          note: "Envoi de la 1.0 à Google ce week-end.", doneAt: "2026-12-12T12:00:00" },
+          note: "1.0 envoyée à Google le 12 déc., en France seulement.", doneAt: "2026-12-12T12:00:00" },
+        { id: "launch-international", title: "Ouvrir l'international", status: "todo",
+          note: "Avec l'internationalisation de l'appli, après la validation de la 1.0." },
         { id: "launch-testflight", title: "Envoyer un build sur TestFlight", status: "todo",
           note: "Nécessite le compte développeur Apple." },
         { id: "launch-testers", title: "Faire tester l'app par quelques proches", status: "todo" },

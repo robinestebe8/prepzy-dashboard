@@ -793,6 +793,7 @@
         <ul class="menu">
           ${item("#/", "grid", "Vue d'ensemble", r.name === "overview")}
           ${item("#/actions", "list-checks", "Prochaines actions", r.name === "actions", na.now.length ? `<span class="count">${na.now.length}</span>` : "")}
+          ${item("#/playstore", "store", "Sortie Play Store", r.name === "playstore")}
           ${item("#/revenus", "chart", "Revenus", r.name === "revenue")}
         </ul>
       </div>
@@ -813,6 +814,7 @@
     if (m) return { name: "section", id: decodeURIComponent(m[1]) };
     if (h === "/actions") return { name: "actions" };
     if (h === "/revenus") return { name: "revenue" };
+    if (h === "/playstore") return { name: "playstore" };
     if (h === "/donnees") return { name: "data" };
     return { name: "overview" };
   }
@@ -829,6 +831,7 @@
     switch (r.name) {
       case "actions": html = viewActions(); crumb = "Prochaines actions"; ic = "list-checks"; break;
       case "revenue": html = viewRevenue(); crumb = "Revenus"; ic = "chart"; break;
+      case "playstore": html = window.PREPZY_PLAYSTORE ? window.PREPZY_PLAYSTORE.render() : ""; crumb = "Sortie Play Store"; ic = "store"; break;
       case "data": html = viewData(); crumb = "Sauvegarde"; ic = "database"; break;
       case "section": {
         const sec = state.sections.find((s) => s.id === r.id);
@@ -950,6 +953,7 @@
     if (row && !e.target.closest("a")) location.hash = row.dataset.href;
   });
 
+  if (window.PREPZY_PLAYSTORE) window.PREPZY_PLAYSTORE.bind(view, render);
   view.addEventListener("change", (e) => {
     if (e.target.matches("[data-filter]")) { sectionFilter = e.target.value; render(); }
     if (e.target.matches("[data-period]")) { periods[e.target.dataset.period] = Number(e.target.value); render(); }
